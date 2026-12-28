@@ -25,7 +25,7 @@ void main() {
     sum += marble(origin + (uv + j * pixel) * span);
   }
   sum /= float(samples);
-  colour = vec4(sqrt(sum.rgb), sum.a);
+  colour = vec4(sqrt(max(sum.rgb, 0.0)), sum.a);
 }
 `
 

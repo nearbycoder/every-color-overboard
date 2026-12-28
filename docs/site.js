@@ -60,7 +60,7 @@ async function tray() {
   gl.attachShader(program, shader(gl.VERTEX_SHADER, 'void main(){vec2 p=vec2(gl_VertexID==1?3.:-1.,gl_VertexID==2?3.:-1.);gl_Position=vec4(p,0.,1.);}'))
   gl.attachShader(program, shader(gl.FRAGMENT_SHADER, MARBLE + /* glsl */`
     out vec4 colour; uniform vec2 size, origin, span; uniform float time, wet; uniform int samples; uniform vec4 cursor;
-    float ripple(vec2 p){ float a=grain(p*5.+time*.16), b=grain(p*7.-time*.13+9.); return pow(1.-abs(a-b),9.); }
+    float ripple(vec2 p){ float a=grain(p*5.+time*.16), b=grain(p*7.-time*.13+9.); return pow(max(1.-abs(a-b),0.),9.); }
     void main(){
       vec2 uv=gl_FragCoord.xy/size, px=1./size; vec4 sum=vec4(0.);
       for(int i=0;i<samples;i++){ vec2 j=samples==1?vec2(0.):fract(vec2(float(i)*.7548777+.5,float(i)*.5698403+.5))-.5; sum+=marble(origin+(uv+j*px)*span); }
@@ -109,7 +109,7 @@ async function tray() {
     // Up out of the water, and away down the page.
     sheet = Object.assign(document.createElement('div'), { id: 'sheet' }); sheet.style.setProperty('--fresh', `url(${url})`); document.body.append(sheet); const top = Math.max(20, innerHeight * 0.16)
     for (let i = 0; i < 40 && s.count; i++) sim.call('game_skim'); if (s.count) { sim.call('game_new', prints + 5); for (const id of [0, 1, 4, 5, K.COMB, K.LONG_TEETH, K.RAKE, 24, K.TULIP, 11]) s.own[id] = 1; s.pots.set([1, 2, 3, 4, 7, 8]); sim.live('game_resume'); sim.call('game_drag_tool', 1); s.story_wait = 1e9 }
-    $('hint').textContent = mark ? `That is ${/^[aeiou]/i.test(patterns[mark - 1][0]) ? 'an' : 'a'} ${patterns[mark - 1][0]}. It has been made by hand for centuries.` : 'There it goes, down to the canal.'
+    $('hint').textContent = mark ? `That is ${/^[aeiou]/i.test(patterns[mark - 1][0]) ? 'an' : 'a'} ${patterns[mark - 1][0]}. ${mark > 14 ? 'You will only find it in Lacuna.' : 'Marblers really do make it, by hand.'}` : 'There it goes, down to the canal.'
     if (!calm) { await sheet.animate([{ transform: `translate(-50%, ${top + 260}px) rotateX(70deg) scale(1.15)`, opacity: 0 }, { transform: `translate(-50%, ${top}px) rotate(-1.5deg)`, opacity: 1 }], { duration: 800, easing: 'cubic-bezier(.2,.8,.3,1)', fill: 'forwards' }).finished; await wait(0.7) }
     const box = $('canal').getBoundingClientRect(), y = scrollY + box.top - Math.max(40, innerHeight - box.height) * 0.6; scrollTo({ top: y, behavior: calm ? 'auto' : 'smooth' }); $('canal').scrollTo({ left: (target.x + target.w / 2) / W * street.clientWidth - box.width / 2, behavior: calm ? 'auto' : 'smooth' }); await wait(calm ? 0.05 : 0.95)
     if (!calm) { const r = target.g.getBoundingClientRect(), b = sheet.offsetWidth; await sheet.animate([{ transform: `translate(-50%, ${top}px) rotate(-1.5deg)` }, { transform: `translate(${r.left + r.width / 2 - innerWidth / 2 - b / 2}px, ${r.top + r.height * 0.35 - sheet.offsetHeight / 2}px) scale(${r.width / b})`, opacity: 0.9 }], { duration: 750, easing: 'cubic-bezier(.5,0,.4,1)', fill: 'forwards' }).finished }

@@ -2,7 +2,11 @@
 import * as THREE from '../../vendor/three.js'
 
 const VERT = 'in vec3 position; out vec2 uv; void main(){uv=position.xy*.5+.5;gl_Position=vec4(position.xy,0.,1.);}'
-const pass = (fragmentShader, uniforms) => new THREE.RawShaderMaterial({ glslVersion: THREE.GLSL3, vertexShader: VERT, fragmentShader: 'precision highp float; in vec2 uv; out vec4 o;' + fragmentShader, uniforms, depthTest: false, depthWrite: false })
+const pass = (fragmentShader, uniforms) => new THREE.RawShaderMaterial({ glslVersion: THREE.GLSL3, vertexShader: VERT, fragmentShader: 'precision highp float; precision highp sampler2D; in vec2 uv; out vec4 o;' + fragmentShader, uniforms, depthTest: false, depthWrite: false })
+
+// The occlusion passes run at half size, so their pixel centres fall on the corner of four depth texels, and rounding
+// would choose a different one from row to row. Lean the same way every time, and stand where the depth was read.
+const TEXEL = 'vec2 texel(sampler2D depth, vec2 p){ vec2 s=vec2(textureSize(depth,0)); return (floor(p*s+.25)+.5)/s; }'
 
 export class Post {
   constructor(renderer, { ao = true, samples = 4, bloom = 5 } = {}) {
@@ -16,20 +20,23 @@ export class Post {
     this.uAo = { depth: { value: this.main.depthTexture }, inv: { value: new THREE.Matrix4() }, proj: { value: new THREE.Matrix4() }, size: { value: new THREE.Vector2() } }
     this.mAo = pass(/* glsl */`
       uniform sampler2D depth; uniform mat4 inv, proj; uniform vec2 size;
-      vec3 at(vec2 p){float z=texture(depth,p).r; vec4 q=inv*vec4(p*2.-1.,z*2.-1.,1.); return q.xyz/q.w;}
+      ${TEXEL}
+      vec3 at(vec2 p){p=texel(depth,p); float z=textureLod(depth,p,0.).r; vec4 q=inv*vec4(p*2.-1.,z*2.-1.,1.); return q.xyz/q.w;}
       void main(){
-        float z=texture(depth,uv).r; if(z>=1.){o=vec4(1.);return;}
+        float z=textureLod(depth,texel(depth,uv),0.).r; if(z>=1.){o=vec4(1.);return;}
         vec3 p=at(uv); vec2 px=1./size;
         vec3 r=at(uv+vec2(px.x,0.))-p,l=p-at(uv-vec2(px.x,0.)),u=at(uv+vec2(0.,px.y))-p,d=p-at(uv-vec2(0.,px.y));
-        vec3 n=normalize(cross(abs(r.z)<abs(l.z)?r:l,abs(u.z)<abs(d.z)?u:d));
+        // The flatter neighbour on each side, but never one from beyond the edge of the picture.
+        bool right=uv.x+px.x<1.&&(uv.x-px.x<0.||abs(r.z)<abs(l.z)), above=uv.y+px.y<1.&&(uv.y-px.y<0.||abs(u.z)<abs(d.z));
+        vec3 n=normalize(cross(right?r:l,above?u:d));
         float R=mix(.35,1.5,smoothstep(3.,16.,-p.z)); float rp=min(R*proj[1][1]/-p.z*.5,.22);
         float a=fract(52.9829189*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715))))*6.283, occ=0.;
         for(int i=0;i<4;i++){ float t=a+float(i)*1.5708; vec2 dir=vec2(cos(t)*size.y/size.x,sin(t)); float top=.08;
-          for(int k=1;k<=4;k++){ vec2 q=uv+dir*rp*(float(k)-.5*fract(a*7.+float(i)*.37))/4.; vec3 v=at(q)-p; float len=length(v); float h=dot(v,n)/max(len,1e-4); float w=1.-smoothstep(R*.6,R*1.5,len); top=max(top,h*w);} occ+=top-.08; }
+          for(int k=1;k<=4;k++){ vec2 q=uv+dir*rp*(float(k)-.5*fract(a*7.+float(i)*.37))/4.; if(q!=clamp(q,0.,1.)) break; vec3 v=at(q)-p; float len=length(v); float h=dot(v,n)/max(len,1e-4); float w=1.-smoothstep(R*.6,R*1.5,len); top=max(top,h*w);} occ+=top-.08; }
         o=vec4(clamp(1.-occ*.42,0.,1.));
       }`, this.uAo)
     this.uBlur = { map: { value: null }, depth: { value: this.main.depthTexture }, px: { value: new THREE.Vector2() } }
-    this.mBlur = pass(/* glsl */`uniform sampler2D map, depth; uniform vec2 px; void main(){ float z=texture(depth,uv).r, s=0.,w=0.; for(int y=-2;y<=1;y++)for(int x=-2;x<=1;x++){vec2 q=uv+(vec2(x,y)+.5)*px; float k=exp(-abs(texture(depth,q).r-z)*(4000.*(1.-z)+300.)*2.)+.0001; s+=texture(map,q).r*k; w+=k;} o=vec4(s/w); }`, this.uBlur)
+    this.mBlur = pass(/* glsl */`uniform sampler2D map, depth; uniform vec2 px; ${TEXEL} void main(){ float z=textureLod(depth,texel(depth,uv),0.).r, s=0.,w=0.; for(int y=-2;y<=1;y++)for(int x=-2;x<=1;x++){vec2 q=uv+(vec2(x,y)+.5)*px; float k=exp(-abs(textureLod(depth,texel(depth,q),0.).r-z)*(4000.*(1.-z)+300.)*2.)+.0001; s+=texture(map,q).r*k; w+=k;} o=vec4(s/w); }`, this.uBlur)
     this.uDown = { map: { value: null }, px: { value: new THREE.Vector2() }, first: { value: 0 } }
     this.mDown = pass(/* glsl */`uniform sampler2D map; uniform vec2 px; uniform float first; vec3 t(vec2 d){vec3 c=min(texture(map,uv+d*px).rgb,vec3(24.)); if(first>.5){float b=max(c.r,max(c.g,c.b)); c*=smoothstep(1.05,2.6,b);} return c;} void main(){ vec3 c=t(vec2(0.))*.25+(t(vec2(1,1))+t(vec2(-1,1))+t(vec2(1,-1))+t(vec2(-1,-1)))*.125+(t(vec2(2,0))+t(vec2(-2,0))+t(vec2(0,2))+t(vec2(0,-2)))*.0625; o=vec4(c,1.); }`, this.uDown)
     this.uUp = { map: { value: null }, base: { value: null }, px: { value: new THREE.Vector2() } }
@@ -41,8 +48,8 @@ export class Post {
       void main(){
         vec3 c=texture(map,uv).rgb; if(useAo>.5){float a=texture(ao,uv).r; c*=mix(vec3(a),vec3(1.),smoothstep(.9,3.,max(c.r,max(c.g,c.b)))*.6)*mix(vec3(1.03,1.,.98),vec3(1.),a);}
         c+=texture(bloom,uv).rgb*.085;
-        c=aces(c*exposure*1.12*vec3(1.045,1.,.935));
-        c=pow(c,vec3(1./2.2));
+        c=aces(min(c,vec3(1000.))*exposure*1.12*vec3(1.045,1.,.935));
+        c=pow(max(c,0.),vec3(1./2.2));
         float l=dot(c,vec3(.3,.59,.11)); c=mix(vec3(l),c,1.12);
         c=mix(c,c*c*(3.-2.*c),.16);
         vec2 q=uv-.5; c*=1.-vignette*dot(q,q)*1.3;

@@ -24,6 +24,9 @@ float ease(float a, float b, float v) {
   return t * t * (3.0 - 2.0 * t);
 }
 
+// GLSL leaves the angle of nothing undefined. Blood says zero, so say zero.
+float angle(vec2 d) { return d == vec2(0.0) ? 0.0 : atan(d.y, d.x); }
+
 float hash(vec2 p) {
   vec3 q = fract(vec3(p.xyx) * 0.1031);
   q += dot(q, q.yzx + 33.33);
@@ -91,7 +94,7 @@ vec4 marble(vec2 start) {
     if (m0.x == 1.0) {
       vec4 m2 = texelFetch(marks, ivec2(i * 3 + 2, row), 0);
       float far = dot(d, d);
-      float r = m1.y == 0.0 ? m1.x : m1.x * (1.0 + m1.y * cos(m1.z * atan(d.y, d.x) + m1.w));
+      float r = m1.y == 0.0 ? m1.x : m1.x * (1.0 + m1.y * cos(m1.z * angle(d) + m1.w));
       if (far < r * r) {
         float edge = sqrt(far) / r;
         if (m2.y > 0.5) {
@@ -101,7 +104,7 @@ vec4 marble(vec2 start) {
         if (m0.y < 0.5 || (m2.x > 0.0 && edge > m2.x)) return sunk;
         return pigment(m0.y, p, m0.zw, m2.x > 0.0 ? edge / m2.x : edge);
       }
-      if (m2.y < 0.5) p = m0.zw + d * sqrt(1.0 - r * r / far);
+      if (m2.y < 0.5) p = m0.zw + d * sqrt(max(1.0 - r * r / max(far, 1e-12), 0.0));
     } else if (m0.x == 2.0) {
       vec4 m2 = texelFetch(marks, ivec2(i * 3 + 2, row), 0);
       float t = dot(d, m1.xy);

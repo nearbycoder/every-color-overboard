@@ -158,7 +158,7 @@ pub const MIRRORS: u64 = 64
 pub const WEATHERVANE: u64 = 65
 /// Quiet Room | Empty space counts for much more.
 pub const QUIET: u64 = 66
-/// Pattern Book | Traditional patterns are recognised by name and sell for 50% more.
+/// Pattern Book | Patterns with a name are recognised, and sell for 50% more.
 pub const PATTERN_BOOK: u64 = 67
 /// First Editions | The first of each pattern in a season sells for three times as much.
 pub const FIRST_EDITIONS: u64 = 68

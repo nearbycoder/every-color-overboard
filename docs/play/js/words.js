@@ -67,7 +67,7 @@ export const upgrades = [
  ["Mirror Seller", "Symmetry counts for much more."],
  ["Weathervane", "Swirl counts for much more."],
  ["Quiet Room", "Empty space counts for much more."],
- ["Pattern Book", "Traditional patterns are recognised by name and sell for 50% more."],
+ ["Pattern Book", "Patterns with a name are recognised, and sell for 50% more."],
  ["First Editions", "The first of each pattern in a season sells for three times as much."],
  ["Postcards", "Every place in colour raises all prices by 2%."],
  ["Evening Lanterns", "Lanterns along the canal. Hung prints earn 60% more."],

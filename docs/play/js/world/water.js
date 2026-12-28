@@ -20,6 +20,7 @@ export class Water {
       fragmentShader: /* glsl */`
         varying vec4 vMirror; varying vec3 vWorld; uniform sampler2D mirror, detail, stain; uniform float time, stainOn, lit; uniform vec4 stainRect; uniform vec3 sunColour; uniform vec4 wakes[6];
         ${HAZE}
+        float sq(float v){return v*v;}
         vec2 slope(vec2 p){
           vec2 a=texture2D(detail,p*.045+time*vec2(.006,.004)).ra-.5, b=texture2D(detail,p*.13-time*vec2(.011,.007)).ar-.5, c=texture2D(detail,p*vec2(.42,.36)+time*vec2(.02,-.026)).ra-.5;
           return a*.55+b*.35+c*.24;
@@ -27,9 +28,9 @@ export class Water {
         void main(){
           vec3 v=cameraPosition-vWorld; float d=length(v); v/=d;
           vec2 s=slope(vWorld.xz)*mix(.22,.05,smoothstep(8.,90.,d));
-          for(int i=0;i<6;i++){vec2 q=vWorld.xz-wakes[i].xy; float age=time-wakes[i].z; if(age<6.&&age>0.){float r=length(q); float w=sin((r-age*1.3)*9.)*exp(-pow((r-age*1.3)*1.6,2.))*exp(-age*.7)*wakes[i].w; s+=q/max(r,.01)*w*.22;}}
+          for(int i=0;i<6;i++){vec2 q=vWorld.xz-wakes[i].xy; float age=time-wakes[i].z; if(age<6.&&age>0.){float r=length(q); float w=sin((r-age*1.3)*9.)*exp(-sq((r-age*1.3)*1.6))*exp(-age*.7)*wakes[i].w; s+=q/max(r,.01)*w*.22;}}
           vec3 n=normalize(vec3(-s.x,1.,-s.y));
-          float f=.02+.98*pow(1.-max(dot(n,v),0.),5.); f=mix(f,1.,.10);
+          float f=.02+.98*pow(clamp(1.-dot(n,v),0.,1.),5.); f=mix(f,1.,.10);
           vec2 uv=vMirror.xy/vMirror.w; uv+=s*vec2(.16,.42)*clamp(9./d+.16,.12,.62);
           // Reflections smear vertically the further they travel.
           vec3 r=vec3(0.); float tot=0.; float smear=.004+.012*smoothstep(4.,60.,d);
@@ -39,7 +40,7 @@ export class Water {
           vec3 deep=mix(vec3(.012,.085,.088),vec3(.03,.15,.135),murk)*(.4+.1*sunColour);
           vec3 h=normalize(v+sun); float sp=pow(max(dot(n,h),0.),900.)*18.+pow(max(dot(n,h),0.),120.)*.25;
           vec3 c=deep;
-          if(stainOn>0.){ vec2 q=(vWorld.xz-stainRect.xy)*stainRect.zw+s*.004; if(q.x>0.&&q.x<1.&&q.y>0.&&q.y<1.){ vec4 t=texture2D(stain,q); t.rgb*=t.rgb; vec2 m=smoothstep(vec2(0.),vec2(.05),q)*smoothstep(vec2(1.),vec2(.95),q); float k=smoothstep(.05,.4,t.a)*m.x*m.y*stainOn; c=mix(c,t.rgb*(.25+.14*sunColour)*(.8+.2*max(dot(n,sun),0.)),k); f=mix(f,f*.62,k);} }
+          if(stainOn>0.){ vec2 q=(vWorld.xz-stainRect.xy)*stainRect.zw+s*.004; if(q.x>0.&&q.x<1.&&q.y>0.&&q.y<1.){ vec4 t=texture2D(stain,q); t.rgb*=t.rgb; vec2 m=smoothstep(vec2(0.),vec2(.05),q)*(1.-smoothstep(vec2(.95),vec2(1.),q)); float k=smoothstep(.05,.4,t.a)*m.x*m.y*stainOn; c=mix(c,t.rgb*(.25+.14*sunColour)*(.8+.2*max(dot(n,sun),0.)),k); f=mix(f,f*.62,k);} }
           c=mix(c,r,clamp(f*1.05,0.,1.))+sunColour*sp*.14;
           c=throughAir(c,vWorld,cameraPosition);
           gl_FragColor=vec4(c,1.);

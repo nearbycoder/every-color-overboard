@@ -11,14 +11,14 @@ void main(){
   vec3 d=normalize(vDir); float y=max(d.y,0.);
   vec3 c=mix(horizon,zenith,pow(clamp(y*1.25,0.,1.),.55));
   float s=max(dot(d,sun),0.);
-  c+=sunGlow*(pow(s,8.)*.18+pow(s,64.)*.5);
+  c+=sunGlow*(pow(max(s,0.),8.)*.18+pow(max(s,0.),64.)*.5);
   if(flat_<.5) c+=sunGlow*smoothstep(.9994,.9997,s)*18.;
   vec2 p=d.xz/(y+.16)*1.1+time*.004; float n=fb(p*1.3+fb(p*2.1)*.7);
   float cl=smoothstep(.5,.78,n)*smoothstep(.015,.2,y)*clouds;
   float lit=clamp(fb(p*1.3+sun.xz*.25)-n+.55,0.,1.);
-  c=mix(c,mix(horizon*.9,vec3(1.)*max(max(horizon.r,horizon.g),horizon.b)*1.1+sunGlow*.25*pow(s,3.),lit),cl*.85);
+  c=mix(c,mix(horizon*.9,vec3(1.)*max(max(horizon.r,horizon.g),horizon.b)*1.1+sunGlow*.25*pow(max(s,0.),3.),lit),cl*.85);
   if(stars>0.){vec2 g=floor(d.xz/(y+.4)*90.);float h=hash21(g);c+=stars*step(.988,h)*smoothstep(.05,.4,y)*(.4+.6*sin(time*2.+h*900.))*vec3(.8,.85,1.);}
-  c=mix(mix(haze,hazeSun,pow(s,6.)*.8),c,smoothstep(-.02,.16,d.y));
+  c=mix(mix(haze,hazeSun,pow(max(s,0.),6.)*.8),c,smoothstep(-.02,.16,d.y));
   gl_FragColor=vec4(c,1.);
 }`
 

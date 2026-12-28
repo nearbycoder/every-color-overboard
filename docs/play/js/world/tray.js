@@ -69,10 +69,10 @@ export class Tray {
           float well=.45+.55*smoothstep(0.,.13,rim);
           vec3 floorC=vec3(.62,.61,.53)*well*(1.-.4*shade)+vec3(.22,.21,.16)*causticAt(bp*5.,time*1.3)*.45*(1.-shade)*well;
           diffuseColor.rgb=mix(floorC,fInk.rgb,cover);
-          diffuseColor.rgb*=1.-.3*smoothstep(.018,0.,rim);
+          diffuseColor.rgb*=1.-.3*(1.-smoothstep(0.,.018,rim));
           // Snap guides, drawn as light on the water.
           if(guide.z>0.){ vec2 q=bp-guide.xy; float a=abs(q.y*guideDir.x-q.x*guideDir.y), b=abs(dot(q,guideDir.xy)); float px=.0016;
-            float line=max(smoothstep(px*1.7,px*.7,a)*step(.5,fract(dot(q,guideDir.xy)*22.)),0.); float ring=smoothstep(px*2.,px*.8,abs(length(q)-guide.w));
+            float line=max((1.-smoothstep(px*.7,px*1.7,a))*step(.5,fract(dot(q,guideDir.xy)*22.)),0.); float ring=(1.-smoothstep(px*.8,px*2.,abs(length(q)-guide.w)));
             diffuseColor.rgb=mix(diffuseColor.rgb,vec3(1.),max(line*guideDir.z,ring)*guide.z*.8); void_(b); }`.replace('void_(b);', ''))
         .replace('#include <roughnessmap_fragment>', 'float roughnessFactor=mix(.55,.22,metal);')
         .replace('#include <metalnessmap_fragment>', 'float metalnessFactor=metal;')

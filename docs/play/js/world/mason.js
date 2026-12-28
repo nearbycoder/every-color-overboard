@@ -105,11 +105,12 @@ export class Mason {
   /** Lay a sheet of quads over a function of (u, v). */
   sheet(nu, nv, shape, uvScale = null, twoSided = false) {
     const base = this.position.length / 3, e = 0.001
+    const facing = (a, b) => v(...shape(Math.min(1, a + e), b)).sub(v(...shape(Math.max(0, a - e), b))).cross(v(...shape(a, Math.min(1, b + e))).sub(v(...shape(a, Math.max(0, b - e)))))
     for (let j = 0; j <= nv; j++) for (let i = 0; i <= nu; i++) {
       const a = i / nu, b = j / nv, p = v(...shape(a, b))
-      const s = v(...shape(Math.min(1, a + e), b)).sub(v(...shape(Math.max(0, a - e), b)))
-      const t = v(...shape(a, Math.min(1, b + e))).sub(v(...shape(a, Math.max(0, b - e))))
-      this.vertex(p.toArray(), s.cross(t).normalize().toArray(), a * (uvScale?.[0] ?? 1), b * (uvScale?.[1] ?? 1))
+      // Where a sheet gathers to a point it has no slope of its own, so take the slope just inside.
+      let n = facing(a, b); if (n.length() < 1e-10) n = facing(a + (0.5 - a) * 0.02, b + (0.5 - b) * 0.02)
+      this.vertex(p.toArray(), n.normalize().toArray(), a * (uvScale?.[0] ?? 1), b * (uvScale?.[1] ?? 1))
     }
     for (let j = 0; j < nv; j++) for (let i = 0; i < nu; i++) {
       const a = base + j * (nu + 1) + i, b = a + nu + 1

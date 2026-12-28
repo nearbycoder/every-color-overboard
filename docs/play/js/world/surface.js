@@ -182,7 +182,7 @@ const SURFACE = /* glsl */`
       vInfo.z>0.?(a.z>=vInfo.z?cc.z:-1.):
     #endif
       a.y;
-    sReveal=smoothstep(reach+.12,reach-.12,edge);
+    sReveal=(1.-smoothstep(reach-.12,reach+.12,edge));
     sFront=sReveal*smoothstep(reach-2.6,reach,edge)*step(.001,reach);
   } else if(vInfo.y<-1.5) sReveal=1.;
   if(back>0.&&m!=0&&m!=4&&m!=6&&m!=14&&m!=17) sReveal=max(sReveal,back);
@@ -190,10 +190,10 @@ const SURFACE = /* glsl */`
   #ifdef FIGURE
   if(m==15&&seed<.84){ // a little blood near the surface, and Neris's freckles
     vec2 fr=p*vec2(330.,330.); vec2 fi=floor(fr); float fh=hash21(fi); float fd=length(fract(fr)-.5-.3*(vec2(hash21(fi+3.),hash21(fi+9.))-.5));
-    float band=uFace*smoothstep(.034,.012,abs(p.y-1.432))*smoothstep(.1,.05,abs(p.x)); col*=1.-.4*step(.62,fh)*smoothstep(.36,.14,fd)*band; col=mix(col,col*vec3(1.12,.78,.74),smoothstep(.03,.0,length(vec2(abs(p.x)-.062,p.y-1.418)))*.5*uFace);
+    float band=uFace*(1.-smoothstep(.012,.034,abs(p.y-1.432)))*(1.-smoothstep(.05,.1,abs(p.x))); col*=1.-.4*step(.62,fh)*(1.-smoothstep(.14,.36,fd))*band; col=mix(col,col*vec3(1.12,.78,.74),(1.-smoothstep(.0,.03,length(vec2(abs(p.x)-.062,p.y-1.418))))*.5*uFace);
   }
   if(m==19){ vec2 q=vMetre-uGaze; float r=length(q); vec3 iris=seed<.3?vec3(.09,.16,.05):seed<.5?vec3(.11,.045,.014):seed<.65?vec3(.05,.1,.13):vec3(.13,.15,.16);
-    col=mix(vec3(.78,.74,.69),iris*(1.+1.4*smoothstep(.12,.4,r)),smoothstep(.50,.46,r)); col=mix(col,vec3(.004),smoothstep(.235,.2,r)); col=mix(col,vec3(.01),smoothstep(.05,.0,abs(r-.48))*.7); col*=mix(1.,.45,smoothstep(.15,.75,vMetre.y)); }
+    col=mix(vec3(.78,.74,.69),iris*(1.+1.4*smoothstep(.12,.4,r)),(1.-smoothstep(.46,.50,r))); col=mix(col,vec3(.004),(1.-smoothstep(.2,.235,r))); col=mix(col,vec3(.01),(1.-smoothstep(.0,.05,abs(r-.48)))*.7); col*=mix(1.,.45,smoothstep(.15,.75,vMetre.y)); }
   #endif
   bool wears=m==0||m==4||m==6||m==14||m==17;
   if(wears&&a.x>=0.&&sReveal>0.){
@@ -208,14 +208,14 @@ const SURFACE = /* glsl */`
   #ifdef FIGURE
   if(vInfo.y<-1.5&&m==4) col=vec3(.74,.66,.52)*(.9+.14*mid.g);
   if(m==4||m==17){ // old splashes of ink
-    vec2 sg=p*26.+tap(p*2.).rg*.7, si=floor(sg); float sh=hash21(si+3.); vec2 sc2=fract(sg)-.5-.35*(vec2(hash21(si+5.),hash21(si+8.))-.5); float dot_=smoothstep(.05,-.02,length(sc2)-.27*fract(sh*37.))*step(.8,sh); vec3 ic=.5+.5*cos(6.283*(hash21(si+1.)+vec3(0.,.33,.67))); if(vInfo.y<-1.5) col=mix(col,ic*ic*vec3(.75,.5,.65)+.02,dot_*.85*uInky); }
+    vec2 sg=p*26.+tap(p*2.).rg*.7, si=floor(sg); float sh=hash21(si+3.); vec2 sc2=fract(sg)-.5-.35*(vec2(hash21(si+5.),hash21(si+8.))-.5); float dot_=(1.-smoothstep(-.02,.05,length(sc2)-.27*fract(sh*37.)))*step(.8,sh); vec3 ic=.5+.5*cos(6.283*(hash21(si+1.)+vec3(0.,.33,.67))); if(vInfo.y<-1.5) col=mix(col,ic*ic*vec3(.75,.5,.65)+.02,dot_*.85*uInky); }
   float ao=vInfo.z; col*=mix(.42,1.,ao*ao);
   #endif
   #ifdef FOLK
   col*=mix(.5,1.,vInfo.z*vInfo.z);
   #endif
   // Tide line, splashes and moss at the foot of anything in the canal.
-  float tide=smoothstep(.62,.02,vWorld.y+(mid.r-.5)*.35)*step(-.5,vWorld.y);
+  float tide=(1.-smoothstep(.02,.62,vWorld.y+(mid.r-.5)*.35))*step(-.5,vWorld.y);
   if(m==0||m==1||m==9){col*=mix(1.,.55,tide*.8); col=mix(col,col*vec3(.62,.8,.62),tide*sReveal*.7); sGloss=mix(sGloss,.35,tide);}
   // The wet front dries behind itself.
   col*=1.-.32*sFront; sGloss=mix(sGloss,.16,sFront*.85);
@@ -262,7 +262,7 @@ export function cityMaterial({ move = '', head = '', side = THREE.FrontSide, def
             outgoingLight+=diffuseColor.rgb*vec3(1.,.95,.82)*causticAt(cp*1.15,time)*low*facing*caustic*1.5*fadeC;
           } }
         #ifdef FIGURE
-        { vec3 wn=inverseTransformDirection(normal,viewMatrix); float nl=dot(wn,sun); int fm=int(vInfo.x+.5); vec3 toEye=normalize(cameraPosition-vWorld); float edge=pow(1.-max(dot(wn,toEye),0.),3.);
+        { vec3 wn=inverseTransformDirection(normal,viewMatrix); float nl=dot(wn,sun); int fm=int(vInfo.x+.5); vec3 toEye=normalize(cameraPosition-vWorld); float edge=pow(clamp(1.-dot(wn,toEye),0.,1.),3.);
           vec3 sc=sunColour*.32;
           if(fm==15){ float w=clamp((nl+.45)/1.45,0.,1.)-clamp(nl,0.,1.); outgoingLight+=diffuseColor.rgb*vec3(1.,.34,.2)*w*sc*.55+vec3(.9,.35,.2)*diffuseColor.r*edge*sc*.10; }
           else if(fm==16){ outgoingLight+=vec3(.5,.3,.18)*edge*clamp(nl+.5,0.,1.)*sc*.09; }

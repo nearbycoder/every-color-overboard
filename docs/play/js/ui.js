@@ -263,7 +263,7 @@ export class UI {
   }
   book() {
     const { s } = this, n = patterns.filter((_, i) => s.book >> i & 1).length
-    this.sheet('Pattern book', el('div', { class: 'book' }, el('p', {}, `${n} of 16 recognised. Most of these are real, made for centuries as ebru in Turkey and suminagashi in Japan. They are known by how they are made, so follow the hand and not the picture.`), patterns.map(([name, from, about, how], i) => { const got = s.book >> i & 1; return el('article', { class: got ? '' : 'unknown' }, el('b', {}, name), el('em', {}, from + (got ? ' · made' : '')), el('p', {}, about), el('p', { class: 'hint' }, how)) })))
+    this.sheet('Pattern book', el('div', { class: 'book' }, el('p', {}, `${n} of 16 recognised. Fourteen of these are real, most of them ebru from Turkey. The last two only exist in Lacuna. They are all known by how they are made, so follow the hand and not the picture.`), patterns.map(([name, from, about, how], i) => { const got = s.book >> i & 1; return el('article', { class: got ? '' : 'unknown' }, el('b', {}, name), el('em', {}, from + (got ? ' · made' : '')), el('p', {}, about), el('p', { class: 'hint' }, how)) })))
   }
   gallery() {
     const { s, sim } = this, grid = el('div', { class: 'prints' }), list = []

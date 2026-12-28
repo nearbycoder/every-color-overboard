@@ -11,12 +11,13 @@ const home = mkdtempSync(tmpdir() + '/overboard-firefox-'); mkdirSync(home + '/L
 const axe = readFileSync('node_modules/axe-core/axe.min.js', 'utf8'), gpu = { args: ['--use-angle=metal', '--enable-gpu', '--ignore-gpu-blocklist'] }
 const open = async (type, view, extra = {}) => { const b = await type.launch(type === chromium ? gpu : type === firefox ? { env: { ...process.env, HOME: home, CFFIXED_USER_HOME: home } } : {}); browsers.push(b); const c = await b.newContext({ viewport: { width: view[0], height: view[1] }, ...(type === firefox ? {} : { hasTouch: !!view[2] }), ...extra }), p = await c.newPage(), errors = []; p.on('console', m => { if (m.type() === 'error') errors.push(m.text()) }); p.on('pageerror', e => errors.push(e.stack)); return { b, p, errors } }
 const ready = p => p.waitForFunction(() => window.game?.acts?.ready && !document.getElementById('curtain'), null, { timeout: 60000 })
+const quality = (p, tier) => p.addInitScript(tier => localStorage.setItem('every-color-overboard-settings', JSON.stringify({ tier, mute: true })), tier)
 const audit = async p => { await p.evaluate(axe); return p.evaluate(async () => (await axe.run(document, { runOnly: ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa', 'best-practice'] })).violations.map(v => `${v.id}: ${v.nodes.slice(0, 3).map(n => n.target + ' ' + n.any.map(a => a.message).join()).join(' | ')}`)) }
 
-for (const [name, type] of [['chromium', chromium], ['firefox', firefox], ['webkit', webkit]]) test(`${name}: the picture agrees with the sim`, { timeout: 120000 }, async () => {
+// Automatic quality picks high for many graphics cards, so both ends are played.
+for (const tier of ['low', 'high']) for (const [name, type] of [['chromium', chromium], ['firefox', firefox], ['webkit', webkit]]) test(`${name}, ${tier}: the picture agrees with the sim`, { timeout: 120000 }, async () => {
   const { b, p, errors } = await open(type, [900, 640])
-  await p.addInitScript(() => localStorage.setItem('every-color-overboard-settings', JSON.stringify({ tier: 'low', mute: true })))
-  await p.goto(addr + 'play/'); await ready(p)
+  await quality(p, tier); await p.goto(addr + 'play/'); await ready(p)
   const worst = await p.evaluate(async () => {
     const { layout, K } = await import(new URL('js/layout.js', location.href).href), g = window.game, { s, sim } = g; g.manual = true; void layout; let k = 11; const r = () => (k = k * 48271 % 2147483647) / 2147483647, out = []
     for (let i = 0; i < 40; i++) if (i < s.own.length) s.own[i] = 1; sim.live('game_resume')
@@ -37,8 +38,8 @@ for (const [name, type] of [['chromium', chromium], ['firefox', firefox], ['webk
   assert.deepEqual(errors, []); await b.close()
 })
 
-for (const [name, type, view] of [['chromium', chromium, [1440, 900]], ['firefox', firefox, [1280, 720]], ['webkit', webkit, [1280, 800]], ['webkit on a phone', webkit, [390, 844, 1]], ['webkit on its side', webkit, [844, 390, 1]]]) test(`${name}: first print, by hand`, { timeout: 120000 }, async () => {
-  const { b, p, errors } = await open(type, view); await p.goto(addr + 'play/'); await ready(p)
+for (const tier of ['low', 'high']) for (const [name, type, view] of [['chromium', chromium, [1440, 900]], ['firefox', firefox, [1280, 720]], ['webkit', webkit, [1280, 800]], ['webkit on a phone', webkit, [390, 844, 1]], ['webkit on its side', webkit, [844, 390, 1]]]) test(`${name}, ${tier}: first print, by hand`, { timeout: 120000 }, async () => {
+  const { b, p, errors } = await open(type, view); await quality(p, tier); await p.goto(addr + 'play/'); await ready(p); assert.equal(await p.evaluate(() => window.game.stage.tierName), tier)
   const at = (x, y) => p.evaluate(async ([x, y]) => { const { Tray } = await import(new URL('js/world/tray.js', location.href).href); return window.game.screen(Tray.world(x, y, 0)) }, [x, y])
   // Whoever is talking, all of the water can be seen, and so can Neris.
   const longest = await p.evaluate(async () => { const { beats, barks } = await import(new URL('js/words.js', location.href).href), all = [...beats.map(b => b[1]), ...barks.map(b => b[2])].sort((a, b) => b.length - a.length)[0]; window.game.ui.say('Osk', all, 2); return all.length }); assert.ok(longest > 100)

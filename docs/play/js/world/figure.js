@@ -45,15 +45,15 @@ class Swing {
 // A smile, or a frown of concentration: the corners of the mouth, the cheeks and the brows.
 const MOOD = /* glsl */`{ vec3 f=position; f.y-=MOUTH; float ax=abs(f.x);
   if(f.z>.05&&abs(f.y)<.16){
-    float corner=exp(-pow((ax-.021)/.011,2.)-pow(f.y/.012,2.)), cheek=exp(-pow((ax-.05)/.026,2.)-pow((f.y-.03)/.022,2.)), brow=smoothstep(.066,.078,f.y)*smoothstep(.12,.1,f.y);
-    float up=max(uMood,0.); transformed.y+=corner*uMood*.0085+cheek*up*.0045+brow*(uBrow*.006-max(-uMood,0.)*.008*smoothstep(.05,.0,ax)); transformed.x+=sign(f.x)*corner*up*.0045; transformed.z+=cheek*up*.003-corner*up*.002; } }`.replaceAll('MOUTH', '(uHead+.0525)')
+    float corner=exp(-sq((ax-.021)/.011)-sq(f.y/.012)), cheek=exp(-sq((ax-.05)/.026)-sq((f.y-.03)/.022)), brow=smoothstep(.066,.078,f.y)*(1.-smoothstep(.1,.12,f.y));
+    float up=max(uMood,0.); transformed.y+=corner*uMood*.0085+cheek*up*.0045+brow*(uBrow*.006-max(-uMood,0.)*.008*(1.-smoothstep(.0,.05,ax))); transformed.x+=sign(f.x)*corner*up*.0045; transformed.z+=cheek*up*.003-corner*up*.002; } }`.replaceAll('MOUTH', '(uHead+.0525)')
 
 export class Person {
   constructor(name, model) {
     this.name = name; this.group = new THREE.Group(); this.u = { uGaze: { value: new THREE.Vector2() }, uMood: { value: 0 }, uBrow: { value: 0 }, uHead: { value: model.bones.find(b => b.name === 'head').head[1] }, uFace: { value: name === 'neris' ? 1 : 0 }, uInky: { value: name === 'osk' ? 0 : 1 } }
     const bones = model.bones.map(b => { const x = new THREE.Bone(); x.name = b.name; return x })
     model.bones.forEach((b, i) => { const p = b.parent < 0 ? [0, 0, 0] : model.bones[b.parent].head; bones[i].position.set(b.head[0] - p[0], b.head[1] - p[1], b.head[2] - p[2]); if (b.parent >= 0) bones[b.parent].add(bones[i]) })
-    this.mesh = new THREE.SkinnedMesh(model.geometry, cityMaterial({ defines: { FIGURE: 1 }, uniforms: this.u, head: 'uniform float uMood,uBrow,uHead;', move: MOOD })); this.mesh.castShadow = this.mesh.receiveShadow = true; this.mesh.frustumCulled = false
+    this.mesh = new THREE.SkinnedMesh(model.geometry, cityMaterial({ defines: { FIGURE: 1 }, uniforms: this.u, head: 'uniform float uMood,uBrow,uHead; float sq(float v){return v*v;}', move: MOOD })); this.mesh.castShadow = this.mesh.receiveShadow = true; this.mesh.frustumCulled = false
     this.mesh.add(bones[0]); this.mesh.bind(new THREE.Skeleton(bones)); this.group.add(this.mesh)
     this.b = Object.fromEntries(bones.map(b => [b.name, b])); this.rest = Object.fromEntries(bones.map(b => [b.name, { q: b.quaternion.clone(), p: b.position.clone() }]))
     this.head = Object.fromEntries(model.bones.map(b => [b.name, V(...b.head)]))

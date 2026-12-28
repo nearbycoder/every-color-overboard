@@ -36,7 +36,7 @@ The simulation is [Blood](https://blood-lang.org) 0.0.24, compiled to a small We
 ```
 src/            the simulation, in Blood
 docs/           the site, and docs/play is the game
-tests/          rules, campaigns, saves, browsers
+tests/          rules, campaigns, saves, browsers, shaders
 studio/         sources for the trailer, screenshots and sound
 tools/          build, server, film camera, sculpting
 art/            concept art, which the game does not use
@@ -58,7 +58,8 @@ npm run serve          # prints the address
 - `campaign.test.mjs` plays the story to its end with four guild strategies, one that buys almost nothing, and one clumsy player.
 - `saves.test.mjs` damages saves in every way it can think of.
 - `letters.test.mjs` answers all twelve letters that arrive after the story, so none of them is impossible.
-- `pages.test.mjs` opens the game and site in Chromium, Firefox and WebKit, compares the drawn water with the sim, and runs axe. Run `npx playwright install` first.
+- `pages.test.mjs` opens the game and site in Chromium, Firefox and WebKit, at low and high quality, compares the drawn water with the sim, and runs axe. Run `npx playwright install` first.
+- `shaders.test.mjs` swaps in strict versions of `pow`, `smoothstep` and the rest that return nonsense wherever GLSL gives no answer, then checks that no pixel changes. A fault that only one graphics driver would show fails on any machine.
 
 `node tests/hands.mjs mouse` (or `touch`, `keys`, `pad`) plays the whole story through a real browser with nothing but that input, on a fast clock. Start `npm run serve` first and pass the address.
 
@@ -74,4 +75,4 @@ Made by [nearbycoder](https://github.com/nearbycoder) with a lot of help from AI
 
 The code is [MIT](LICENSE). Words, pictures, models, music and voices are [CC BY 4.0](LICENSE-MEDIA). [CREDITS.md](CREDITS.md) lists third-party work: three.js, Young Serif and Alegreya Sans.
 
-Marbling is a living craft. The patterns in the game's book are named after real ones from ebru and suminagashi, and the notes say where they come from. If the game makes you curious, take a class.
+Marbling is a living craft. Fourteen of the sixteen patterns in the game's book are real, most of them from ebru, and the notes say where they come from. The other two, Vale and Tide, only exist in Lacuna. If the game makes you curious, take a class.
