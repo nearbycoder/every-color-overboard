@@ -159,7 +159,7 @@ textarea { width: 100%; height: 110px; font: 13px/1.4 ui-monospace, monospace; b
   #ribbon { top: calc(72px + var(--t)) } #toasts { top: calc(126px + var(--t)) } body.held #say { top: calc(116px + var(--t)) }
   #dock { left: calc(8px + var(--l)); right: calc(8px + var(--rr)); transform: none; max-width: none; gap: 6px } #dock .inks { display: none } #dock #ink-button .blot { display: block } #dock #ink-button svg { display: none } #lift { flex: 1; min-width: 0; justify-content: center; padding: 0 6px; font-size: calc(18px * var(--size)); gap: 6px } #lift svg { width: 22px } #dock .tool { min-width: 54px; padding: 3px 5px 0 } .pop { left: 8px !important; right: 8px; width: auto } .pop .pots { display: grid; grid-template-columns: repeat(6, 1fr) } .pop .pots .ink { width: auto } .pop .columns button { grid-template-columns: 28px 1fr } .pop .columns small { display: none }
   #next { left: calc(10px + var(--l)); right: calc(10px + var(--rr)); top: auto; bottom: calc(80px + var(--b)); width: auto; min-height: 44px; padding: 7px 12px; grid-template-columns: 1fr auto; column-gap: 12px; align-items: center } #next small { display: none } #next .fill { grid-column: 1 / 3; height: 4px } .sets { grid-template-columns: 1fr }
-  #say { font-size: 17px; bottom: calc(140px + var(--b)) } body.held #say { bottom: auto } #pattern { bottom: calc(222px + var(--b)) }
+  #say { font-size: min(calc(17px * var(--size)), 20px); line-height: 1.25 } #pattern { bottom: calc(222px + var(--b)) }
   #asks .row { grid-auto-flow: row; gap: 7px } .ask { min-height: 66px; grid-template-columns: 1fr auto; padding: 7px 12px; gap: 1px 10px } .ask .pay { grid-column: 2; grid-row: 1; margin: 0 } .ask .gift, .ask .want { grid-column: 1 / 3 } .ask .want svg { width: 18px; height: 18px } .ask .gift { font-size: calc(14.5px * var(--size)) }
   #sheet, #sheet.wide { width: 100vw; top: auto; height: min(86dvh, 720px); animation-name: lift; grid-template: 12px auto minmax(0, 1fr) / 1fr } #sheet .edge { grid-row: 1; box-shadow: inset 0 -4px 5px -3px #0005 } #sheet > header { padding-top: 10px } @keyframes lift { from { translate: 0 70px; opacity: 0 } }
 }
@@ -202,3 +202,8 @@ body.rowing #say { top: auto; bottom: calc(24px + var(--b)) } body.rowing #hint 
 #hint { text-wrap: balance }
 #sheet .buttons.keep { position: sticky; bottom: calc(-24px - var(--b)); margin: 0 -20px calc(-24px - var(--b)); padding: 10px 20px calc(12px + var(--b)); background: var(--paper); box-shadow: 0 -8px 14px -8px #0f222755 }
 @media (max-width: 700px) and (orientation: portrait) { .ask .want { flex: 0 0 calc(50% - 7px) } .ask b { flex-basis: 55% } }
+/* On a tall screen a caption sits over the canal, above everybody's head. News waits underneath it. */
+@media (max-width: 700px) and (orientation: portrait) {
+  body:not(.held):not(.rowing) #hud:not(.away):has(#say:not([hidden])) #toasts { top: var(--say, 50vh) }
+  body:has(#letter:not([hidden])) #say { bottom: calc(100% - var(--tray, 60vh) + 12px) }
+}

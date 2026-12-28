@@ -173,6 +173,8 @@ fn due(g: Game, id: u64) -> bool {
     let s = g.season
     let shop = g.mode == 0
     if g.mode == 1 {
+        // Somebody who set out at once still hears what Osk had to say about it.
+        if id == SAY_BOAT { return !heard(g, SAY_GLIMMER) }
         if id == SAY_GLIMMER { return true }
         if id == SAY_TIDE_WELLS { return g.woken == 4 && g.lagoon_t > 2.0 }
         if id == SAY_LAST_WELL { return g.woken == 11 }
@@ -207,7 +209,7 @@ fn due(g: Game, id: u64) -> bool {
     if id == SAY_HALF_MARKET { return dressed_in(g, 1) >= 7 }
     if id == SAY_BINDER { return g.places[19].hung == 1 }
     if id == SAY_MARKET { return dressed_in(g, 1) == 14 }
-    if id == SAY_PAID_TWO { return s == 2 && g.debt_paid == 1 }
+    if id == SAY_PAID_TWO { return (s == 2 && g.debt_paid == 1) || (s == 3 && !heard(g, SAY_THIRD_YEAR)) }
     if id == SAY_TULIP { return g.craft.flowers > 0 }
     if id == SAY_GANTRY { return g.arm_step > 0 }
     if id == SAY_SECOND_BATH { return g.craft.dips > 0 }
@@ -225,9 +227,9 @@ fn due(g: Game, id: u64) -> bool {
     if id == SAY_HALF_GRAND { return dressed_in(g, 2) >= 9 }
     if id == SAY_WATER { return dressed_in(g, 2) >= 12 }
     if id == SAY_ASKED { return heard(g, SAY_WATER) && dressed_in(g, 2) >= 16 }
-    if id == SAY_PAID_THREE { return s == 3 && g.debt_paid == 1 }
+    if id == SAY_PAID_THREE { return (s == 3 && g.debt_paid == 1) || (s == 4 && !heard(g, SAY_GAVE)) }
     if id == SAY_READY_THREE { return s == 3 && carnival_ready(g) }
-    if id == SAY_GAVE { return heard(g, SAY_READY_THREE) || s == 4 }
+    if id == SAY_GAVE { return heard(g, SAY_READY_THREE) || (s == 4 && heard(g, SAY_PAID_THREE)) }
     if id == SAY_INTEREST { return heard(g, SAY_GAVE) }
     if s < 4 { return false }
     if id == SAY_BUYING { return heard(g, SAY_INTEREST) }
@@ -246,7 +248,7 @@ pub fn tell(mut g: Game, dt: f32) {
     for i in 0..BEATS {
         if heard(g, i) || !due(g, i) { continue }
         g.told[i / 32] = g.told[i / 32] | (1u32 << (i % 32).to_u32())
-        g.story_wait = if g.mode == 1 { 3.6 } else { 7.5 }
+        g.story_wait = if g.mode == 1 && i != SAY_BOAT { 3.6 } else { 7.5 }
         note(mut g, EVENT_STORY, i.to_f32(), 0.0, 0.0, 0.0)
         return
     }
