@@ -1,0 +1,98 @@
+namespace sim
+
+// Letting a saved game back in. A save is only data somebody handed us, so
+// every number is checked before the shop opens with it.
+
+fn sane(v: f64) -> bool { v >= 0.0 && v < 1.0e300 }
+fn near_enough(v: f32, most: f32) -> bool { v >= -most && v <= most }
+
+// Counters only ever count up. One near the end of its range would overflow.
+fn counted(n: u32) -> bool { n < 2000000000 }
+
+fn good_craft(c: Craft) -> bool {
+    let a = counted(c.drops) && counted(c.beads) && counted(c.rings) && counted(c.flowers) && counted(c.gall) && counted(c.combs) && counted(c.rakes)
+    let b = counted(c.fines) && counted(c.hairs) && counted(c.whirls) && counted(c.crossed) && counted(c.turned) && counted(c.waves) && counted(c.dips)
+    let d = counted(c.masked) && counted(c.folded) && counted(c.shy) && counted(c.strata) && counted(c.pours) && counted(c.exotic) && counted(c.boats)
+    a && b && d && c.way <= 2
+}
+
+fn good_counts(g: Game) -> bool {
+    let a = counted(g.prints) && counted(g.bath_id) && counted(g.drops) && counted(g.strokes) && counted(g.flower_turn) && counted(g.ring_turn)
+    let b = counted(g.seeds) && counted(g.veins) && counted(g.serial) && counted(g.pot_step) && counted(g.arm_step) && counted(g.arm_drops) && counted(g.turn)
+    let c = counted(g.bought) && counted(g.dressed) && counted(g.city) && counted(g.eddy_turn) && counted(g.riff_kind) && counted(g.memory_next) && counted(g.touched)
+    let d = counted(g.word) && counted(g.crowd) && counted(g.lent) && counted(g.supply) && g.sheet <= 3 && g.chain <= 12
+    a && b && c && d && good_craft(g.craft) && good_craft(g.held_craft)
+}
+
+// A timer that would never run out would quietly stop a machine.
+fn timer(v: f32) -> f32 { if v >= 0.0 && v < 200.0 { v } else { 2.0 } }
+
+fn good_mark(m: Mark) -> bool {
+    if !(m.kind >= 1.0 && m.kind <= 6.0) || !(m.ink >= 0.0 && m.ink <= 18.0) { return false }
+    let n = near_enough(m.x, 8.0) && near_enough(m.y, 8.0) && near_enough(m.a, 40.0) && near_enough(m.b, 40.0)
+    let k = near_enough(m.c, 40.0) && near_enough(m.d, 80.0) && near_enough(m.e, 40.0) && near_enough(m.f, 80.0) && near_enough(m.g, 4.0)
+    if !n || !k { return false }
+    if m.kind == MARK_DROP { return m.a >= 0.0 }
+    if m.kind == MARK_COMB { return m.g > 0.0001 && m.e > 0.0001 && m.f >= 1.0 }
+    if m.kind == MARK_SWIRL { return m.b > 0.0001 }
+    true
+}
+
+// 0 is a good save. Anything else says which part was not.
+pub fn trouble(g: Game, bath: [Mark], pool: [Mark]) -> u32 {
+    if g.season < 1 || g.season > 4 || g.guild > 4 || g.guest > 4 || g.won > 1 || g.mode > 3 { return 1 }
+    if !sane(g.coins) || !sane(g.pigment) || !sane(g.season_earned) || !sane(g.all_earned) || !sane(g.guild_paid) || !sane(g.clock) { return 2 }
+    if !sane(g.held_worth) || !sane(g.bath_best) || g.rule > 6 || g.rule_two > 6 || g.debt_paid > 1 || g.held > 1 { return 3 }
+    if !good_counts(g) { return 12 }
+    for id in 0..UPGRADES {
+        if g.own[id] > card(id).most { return 4 }
+        if id < 74 && g.own[id] > 0 && card(id).season > g.season && g.won == 0 { return 4 }
+        if g.own[id] > 0 && !guild_open(g, id) { return 4 }
+        if g.known[id] > g.turn || (group_of(id) == 0 && g.known[id] > 0) || (group_of(id) > 0 && g.own[id] > 0 && g.known[id] == 0) { return 4 }
+        if id < 74 && g.known[id] > 0 && card(id).season > g.season && g.won == 0 { return 4 }
+    }
+    for k in 1..GROUPS + 1 { if in_use(g, k) > group_room(k) { return 4 } }
+    if g.stencil > 3 || (g.stencil > 0 && !has(g, STENCIL_BAND + g.stencil.to_u64() - 1)) || g.palette.to_u64() > PALETTES { return 5 }
+    for i in 0..6u64 { if g.pots[i] > INKS.to_u32() || (g.pots[i] > 0 && !ink_owned(g, g.pots[i].to_u64())) { return 5 } }
+    if g.pot > 5 || g.count.to_u64() >= MARKS || !drag_owned(g, g.drag_tool) || !drop_owned(g, g.drop_tool) { return 6 }
+    for i in 0..g.count.to_u64() { if !good_mark(bath[i]) { return 7 } }
+    for s in 0..SCRATCH {
+        let n = g.sheets[s].count.to_u64()
+        if n >= MARKS || !sane(g.sheets[s].worth) || g.sheets[s].maker > 4 || g.sheets[s].pattern > 16 || !counted(g.sheets[s].flowers) || !counted(g.sheets[s].serial) { return 8 }
+        if g.sheets[s].used == 0 { continue }
+        for k in 0..6u64 { if !(g.sheets[s].q[k] >= 0.0 && g.sheets[s].q[k] <= 1.0) { return 8 } }
+        for i in 0..n { if !good_mark(pool[s * MARKS + i]) { return 9 } }
+    }
+    for i in 0..SPOTS {
+        if g.places[i].hung > 1 || !counted(g.places[i].worn) || !sane(g.places[i].pay) || (g.places[i].hung == 1 && g.sheets[i].used == 0) { return 10 }
+    }
+    if g.commission >= COMMISSIONS.to_u32() || g.woken > 12 || g.eased > 1000000 { return 11 }
+    0
+}
+
+// Put down whatever was in motion and work out everything that is derived.
+pub fn resume(mut g: Game, mut bath: [Mark]) {
+    settle(mut g, mut bath)
+    g.stroking = 0
+    g.pouring = 0
+    g.eddy = 0
+    g.eddies = 0
+    g.past_count = 0
+    g.event_serial = 0
+    g.events = [Event {}; 64]
+    g.story_wait = 2.5
+    g.still = 0.0
+    g.boy_in = 0.0
+    for i in 0..2u64 { g.pot_in[i] = timer(g.pot_in[i]) }
+    for i in 0..3u64 { g.apprentice[i] = timer(g.apprentice[i]) }
+    g.arm_in = timer(g.arm_in)
+    g.squall_in = timer(g.squall_in)
+    g.eddy_in = timer(g.eddy_in)
+    g.touched += 1
+    g.looked = 0
+    if g.seed == 0 || g.seed >= 2147483647 { g.seed = 1 }
+    let n: u32 = 0
+    for i in 0..SPOTS { if g.places[i].hung == 1 { n += 1 } }
+    g.dressed = n
+    equip(mut g)
+}

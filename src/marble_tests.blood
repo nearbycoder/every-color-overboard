@@ -1,0 +1,52 @@
+namespace sim
+
+test "a drop holds its own ink and pushes older ink outward" {
+    let bath: Vec<Mark> = [
+        Mark { kind: MARK_DROP, ink: 1.0, x: 0.5, y: 0.5, a: 0.1 },
+        Mark { kind: MARK_DROP, ink: 2.0, x: 0.5, y: 0.5, a: 0.1 }
+    ]
+    assert ink_at(bath, 1, 0.5, 0.5) == 1
+    assert ink_at(bath, 1, 0.62, 0.5) == 0
+    assert ink_at(bath, 2, 0.5, 0.5) == 2
+    // Equal areas: the older ink now reaches to root two times the radius.
+    assert ink_at(bath, 2, 0.639, 0.5) == 1
+    assert ink_at(bath, 2, 0.643, 0.5) == 0
+}
+
+test "a comb never folds the water over itself" {
+    let m = Mark { kind: MARK_COMB, x: 0.1, y: 0.5, a: 1.0, b: 0.0, c: 1.0, d: 0.3, e: 0.1, f: 9.0, g: 0.02 }
+    let last: f32 = -9.0
+    for i in 0..3000u64 {
+        let p = unbend(m, Spot2 { x: i.to_f32() * 0.0005, y: 0.5 })
+        assert p.x > last
+        last = p.x
+    }
+}
+
+test "swirls and waves undo exactly" {
+    let m = Mark { kind: MARK_SWIRL, x: 0.7, y: 0.4, a: 2.0, b: 0.3 }
+    let back = Mark { a: -2.0, ..m }
+    let p = unbend(back, unbend(m, Spot2 { x: 0.8, y: 0.55 }))
+    assert std.f32.abs(p.x - 0.8) < 0.0001 && std.f32.abs(p.y - 0.55) < 0.0001
+    let w = Mark { kind: MARK_WAVE, a: 0.0, b: 1.0, c: 0.05, d: 9.0, e: 0.4 }
+    let q = unbend(Mark { c: -0.05, ..w }, unbend(w, Spot2 { x: 0.3, y: 0.2 }))
+    assert std.f32.abs(q.x - 0.3) < 0.0001 && std.f32.abs(q.y - 0.2) < 0.0001
+}
+
+test "sinking ink shows only where the water is bare" {
+    let bath: Vec<Mark> = [
+        Mark { kind: MARK_DROP, ink: 1.0, x: 0.5, y: 0.5, a: 0.1 },
+        Mark { kind: MARK_DROP, ink: 7.0, x: 0.5, y: 0.5, a: 0.2, f: 1.0 }
+    ]
+    assert ink_at(bath, 2, 0.5, 0.5) == 1
+    assert ink_at(bath, 2, 0.65, 0.5) == 7
+}
+
+test "bare water repelled by gall is not a colour" {
+    let bath: Vec<Mark> = [
+        Mark { kind: MARK_DROP, ink: 3.0, x: 0.5, y: 0.5, a: 0.2 },
+        Mark { kind: MARK_DROP, ink: 0.0, x: 0.5, y: 0.5, a: 0.1 }
+    ]
+    assert ink_at(bath, 2, 0.5, 0.5) == 0
+    assert ink_at(bath, 2, 0.65, 0.5) == 3
+}

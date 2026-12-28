@@ -1,0 +1,41 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#1c3b3f">
+<title>Every Color Overboard</title>
+<meta name="description" content="Paint the water. Dress the city. A marbling game about a canal city that went white.">
+<link rel="icon" href="../media/icon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="style.css">
+<link rel="modulepreload" href="vendor/three.js">
+</head>
+<body>
+<main id="game">
+<canvas id="view" tabindex="0" aria-label="The marbling tray. Tap or press Space to drop ink, drag to comb, then lift the paper."></canvas>
+<div id="hud">
+  <header id="top">
+    <button id="purse" class="tag"><span class="sr">Coins. Open the ledger.</span><span class="coin" aria-hidden="true"></span><b id="coins">0</b><small id="rate"></small></button>
+    <div id="season" class="quiet"><span id="season-name"></span><span id="season-bar" role="progressbar" aria-label="Places in colour" aria-valuemin="0"><i></i></span><span id="season-count"></span></div>
+    <button id="menu-button" class="tag icon" aria-label="Menu"></button>
+  </header>
+  <button id="ribbon" hidden></button>
+  <ul id="qualities" aria-label="What this print is made of"></ul>
+  <div id="pattern" class="quiet" hidden></div>
+  <div id="say" role="status" aria-live="polite" hidden><b></b><span></span></div>
+  <div id="notes" aria-hidden="true"></div>
+    <div id="toasts" aria-live="polite"></div>
+  <div id="asks" hidden></div>
+  <button id="next" hidden></button>
+  <section id="letter" hidden aria-label="The letter"></section>
+  <footer id="dock"></footer>
+  <div id="hint" class="quiet" hidden></div>
+</div>
+</main>
+<div id="floats" aria-hidden="true"></div>
+<section id="sheet" role="dialog" aria-modal="true" aria-labelledby="sheet-title" hidden><div class="edge" aria-hidden="true"></div><header><h2 id="sheet-title"></h2><button id="sheet-close" class="icon" aria-label="Close"></button></header><div id="sheet-body"></div></section>
+<div id="veil" aria-hidden="true"></div>
+<div id="curtain" role="status"><p id="loading">Filling the tray</p><noscript>This game needs JavaScript and WebGL 2.</noscript></div>
+<script type="module" src="js/main.js"></script>
+</body>
+</html>

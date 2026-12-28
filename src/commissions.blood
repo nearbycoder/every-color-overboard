@@ -1,0 +1,126 @@
+namespace sim
+
+// Letters that arrive after the story is over. Each asks for one print with an
+// awkward condition, on a bath of its own, with every tool Neris has.
+
+pub const COMMISSIONS: u64 = 12
+
+@derive(Copy)
+pub struct Commission {
+    // 0 means no limit.
+    marks: u32 = 0
+    colours: u32 = 0
+    pattern: u32 = 0
+    first: u64 = 0
+    want: f32
+    second: u64 = 0
+    also: f32 = 0.0
+    // Nothing of this kind may be used: 1 combs, 2 drops after a stroke.
+    never: u32 = 0
+}
+
+// A Letter in One Colour | The poet Isaura has one bottle of ink left and will not be told otherwise. One colour only, and it must be fine.
+// Six Marks | A monk writes that anything over six marks is boasting. Six or fewer, with room to breathe.
+// The Twins' Wallpaper | They share a room and nothing else. Perfectly even, and full of colour.
+// A Sail for Calm Weather | It must look like wind on a day with none. Swirl, and no combs at all.
+// The Judge's Tie | Black and white. "And if you put a flower on it I shall know."
+// Flowers Without a Garden | A handful of blooms and a great deal of nothing. Keep the comb away from both.
+// Rings for the Ferryman | Old suminagashi, properly done. No comb may touch it.
+// The Engraver's Dare | He says no hand can be finer than his. Find out.
+// Every Bottle on the Shelf | The dyers' exam. As many colours as will fit, and still a pattern.
+// The Porphyry Floor | Somaki, for people to walk on.
+// Nightingale's Nest | Bülbül yuvası. The old woman who asked can hum it for you.
+// The Last White Wall | Somebody kept one. Fine, even, and still mostly white.
+pub fn commission(id: u64) -> Commission {
+    if id == 0 { return Commission { colours: 1, first: Q_FINE, want: 0.3 } }
+    if id == 1 { return Commission { marks: 6, first: Q_SPACE, want: 0.5, second: Q_CONTRAST, also: 0.3 } }
+    if id == 2 { return Commission { first: Q_SYMMETRY, want: 0.8, second: Q_COLOUR, also: 0.45 } }
+    if id == 3 { return Commission { first: Q_SWIRL, want: 0.5, never: 1 } }
+    if id == 4 { return Commission { colours: 2, first: Q_CONTRAST, want: 0.75, second: Q_FINE, also: 0.2 } }
+    if id == 5 { return Commission { pattern: 7, first: Q_SPACE, want: 0.55, never: 1 } }
+    if id == 6 { return Commission { pattern: 12, first: Q_SPACE, want: 0.3, never: 1 } }
+    if id == 7 { return Commission { first: Q_FINE, want: 0.62 } }
+    if id == 8 { return Commission { first: Q_COLOUR, want: 0.85, second: Q_FINE, also: 0.35 } }
+    if id == 9 { return Commission { pattern: 9, first: Q_CONTRAST, want: 0.45 } }
+    if id == 10 { return Commission { pattern: 5, first: Q_SWIRL, want: 0.4 } }
+    Commission { first: Q_SPACE, want: 0.45, second: Q_SYMMETRY, also: 0.7 }
+}
+
+pub fn colours_in(marks: [Mark], count: u64) -> u32 {
+    let seen: u32 = 0
+    for i in 0..count {
+        let m = marks[i]
+        if m.kind == MARK_DROP && m.ink > 0.5 { seen = seen | (1u32 << m.ink.to_u32()) }
+    }
+    let n: u32 = 0
+    for k in 1..19u32 { if (seen >> k) & 1 == 1 { n += 1 } }
+    n
+}
+
+// How the bath stands against the letter, for the card pinned beside it.
+// 0 marks made, 1 marks allowed, 2 colours used, 3 colours allowed, 4 pattern now,
+// 5 pattern asked for, 6 combs used, 7 combs forbidden, 8 and 9 the first quality
+// and how much of it, 10 and 11 the second.
+pub fn letter(g: Game, bath: [Mark], what: u32) -> f32 {
+    let k = commission(g.commission.to_u64())
+    let c = g.craft
+    if what == 0 { return marks_made(c).to_f32() }
+    if what == 1 { return k.marks.to_f32() }
+    if what == 2 { return colours_in(bath, g.count.to_u64()).to_f32() }
+    if what == 3 { return k.colours.to_f32() }
+    if what == 4 { return recognise(c).to_f32() }
+    if what == 5 { return k.pattern.to_f32() }
+    if what == 6 { return (c.combs + c.rakes + c.fines).to_f32() }
+    if what == 7 { return k.never.to_f32() }
+    if what == 8 { return k.first.to_f32() }
+    if what == 9 { return k.want }
+    if what == 10 { return k.second.to_f32() }
+    k.also
+}
+
+fn marks_made(c: Craft) -> u32 { c.drops + c.combs + c.rakes + c.fines + c.hairs + c.whirls + c.gall }
+
+// 0 breaks the condition, 1 keeps it, 2 grants the wish, 3 goes well past it.
+pub fn judged(id: u64, marks: [Mark], count: u64, c: Craft, q: [f32; 6]) -> u32 {
+    let k = commission(id)
+    if count == 0 { return 0 }
+    if k.marks > 0 && marks_made(c) > k.marks { return 0 }
+    if k.colours > 0 && colours_in(marks, count) > k.colours { return 0 }
+    if k.pattern > 0 && recognise(c) != k.pattern { return 0 }
+    if k.never == 1 && c.combs + c.rakes + c.fines > 0 { return 0 }
+    let near = q[k.first] / k.want
+    if k.also > 0.0 { near = std.f32.min(near, q[k.second] / k.also) }
+    if near >= 1.18 || (k.want > 0.75 && near >= 1.08) { 3 } else if near >= 1.0 { 2 } else { 1 }
+}
+
+pub fn take_commission(mut g: Game, id: u32) -> bool {
+    if g.won == 0 || id.to_u64() >= COMMISSIONS || g.held == 1 { return false }
+    drain(mut g)
+    g.mode = 3
+    g.commission = id
+    true
+}
+
+pub fn deliver(mut g: Game, mut bath: [Mark], mut pool: [Mark]) -> u32 {
+    if g.mode != 3 { return 0 }
+    settle(mut g, mut bath)
+    fold_paper(mut g, mut bath)
+    let n = g.count.to_u64()
+    let q = measure(bath, n)
+    g.now_q = q
+    let id = g.commission.to_u64()
+    let stars = judged(id, bath, n, g.craft, q)
+    if stars > g.medals[id] { g.medals[id] = stars }
+    if stars > 0 { copy_marks(bath, 0, mut pool, SHEET_HELD * MARKS, n) }
+    g.sheets[SHEET_HELD] = Sheet { used: 1, count: n.to_u32(), pattern: recognise(g.craft), q: q }
+    note(mut g, EVENT_MEDAL, id.to_f32(), stars.to_f32(), 0.0, 0.0)
+    // Sent back: the ink is still on the water, unfolded.
+    if stars == 0 { unfold_paper(mut g) }
+    stars
+}
+
+pub fn leave_commission(mut g: Game) {
+    if g.mode != 3 { return }
+    g.mode = 0
+    drain(mut g)
+}

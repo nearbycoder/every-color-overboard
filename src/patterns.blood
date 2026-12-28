@@ -1,0 +1,54 @@
+namespace sim
+
+// Patterns that marblers have named, recognised by how they are made and not
+// by how they look. The Turkish names are the ones used in ebru; suminagashi is
+// the older Japanese art. Lacuna adds two of its own at the end.
+//
+// tools/bindings.mjs reads the lines below into the Pattern Book.
+
+// Battal | Ebru | Drops thrown over drops and left alone. The oldest pattern, and the ground of most others. Also called stone marbling. | At least eight drops, no combing.
+// Gel-git | Ebru | "Come and go." A pin or a wide rake is drawn back and forth across a battal. | Four rake strokes or more.
+// Taraklı | Ebru | "Combed." A fine comb drawn through a gel-git. European binders called it nonpareil. | Rake or comb first, then the fine comb across it.
+// Şal | Ebru | "Shawl." Large S-curves drawn through a gel-git with a single pin. | Three strokes or more with the stylus, over combing.
+// Bülbül Yuvası | Ebru | "Nightingale's nest." Many small spirals, turned from the outside in. | Four turns of the eddy stick.
+// Hatip | Ebru | Rings of colour dropped one inside another, then pulled into hearts and stars. Named for Hatip Mehmed Efendi, an eighteenth-century preacher and marbler. | Three drops nested, then the stylus.
+// Çiçekli | Ebru | "Flowered." Tulips, carnations and pansies on a battal ground. Necmeddin Okyay gave the flowers their modern form. | Two flowers.
+// Kumlu | Ebru | "Sandy." The bath is tired and the ink breaks into fine grains. | Twenty-seven brush beads or more.
+// Somaki | Ebru | "Porphyry." Veined like polished stone. | Three drops of gall or more, no combing.
+// Neftli | Ebru | Ink mixed with turpentine opens clear eyes wherever it lands. | Four drops of Shy Violet.
+// Akkase | Ebru | Part of the sheet is masked, so that two marblings meet on one page. | A second bath through a stencil.
+// Suminagashi | Japan | "Floating ink." Rings of ink and clear water, set down by turns and moved by breath. Practised in Japan for some nine hundred years. | Two full sets of rings, no combing.
+// Spanish Wave | Europe | The sheet is rocked as it is laid, and the pattern ripples like cloth. | A wave through the bath.
+// Double Print | Everywhere | A finished sheet goes back into the bath and takes a second pattern over the first. | A second bath without a stencil.
+// Vale | Lacuna | Folded, combed and perfectly even. Ilaria's own, and never written down. | The fold board, over crossed combing.
+// Tide | Lacuna | The bath moves by itself, and the marbler only suggests. | Eight marks laid into turning water.
+pub const PATTERN_NONE: u32 = 0
+
+pub fn recognise(c: Craft) -> u32 {
+    let combed = c.combs + c.rakes + c.fines
+    if c.masked > 0 { return 11 }
+    if c.dips > 0 { return 14 }
+    if c.folded > 0 && c.crossed >= 2 { return 15 }
+    if c.flowers >= 2 { return 7 }
+    if c.strata >= 2 && c.hairs >= 1 { return 6 }
+    if c.whirls >= 4 { return 5 }
+    if c.hairs >= 3 && combed >= 1 { return 4 }
+    if c.fines >= 1 && c.crossed >= 1 { return 3 }
+    if c.rakes >= 4 { return 2 }
+    if c.rings >= 10 && combed == 0 { return 12 }
+    if c.waves > 0 { return 13 }
+    if c.turned >= 8 { return 16 }
+    if c.gall >= 3 && combed == 0 { return 9 }
+    if c.shy >= 4 { return 10 }
+    if c.beads >= 27 { return 8 }
+    if c.drops >= 8 && combed == 0 && c.hairs == 0 && c.whirls == 0 { return 1 }
+    PATTERN_NONE
+}
+
+pub fn in_book(g: Game, pattern: u32) -> bool { pattern > 0 && (g.book >> (pattern - 1)) & 1 == 1 }
+
+pub fn book_size(g: Game) -> u32 {
+    let n: u32 = 0
+    for i in 0..16u32 { if (g.book >> i) & 1 == 1 { n += 1 } }
+    n
+}

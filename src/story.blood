@@ -1,0 +1,254 @@
+namespace sim
+
+// Who says what, and when. Each beat plays once, never stops the game, and
+// waits for the one before it to be heard. tools/bindings.mjs collects the
+// lines, and the voices were recorded from the same text.
+
+pub const BEATS: u64 = 72
+
+// Osk says one of these now and then when a print goes up. He goes by whatever
+// the print has most of, because that much he can tell.
+//
+// Osk | 0 | Lots of different ones in that. I can tell by how long you took.
+// Osk | 0 | People keep pointing at different bits of it.
+// Osk | 1 | I can see that one. The edges, I mean.
+// Osk | 1 | Dark and light. That much I can do.
+// Osk | 2 | That's like looking at a feather.
+// Osk | 2 | My eyes are too old for that. Carry on.
+// Osk | 3 | Both sides agree. That's rare, in this city.
+// Osk | 3 | You could fold it and nobody'd argue.
+// Osk | 4 | Is it still moving? It looks like it's still moving.
+// Osk | 4 | That's just what the water does, behind the boat.
+// Osk | 5 | There's a lot of nothing in that. I like it.
+// Osk | 5 | You left room. Most people don't.
+
+// Osk | Morning. You'll be the niece. Go on, then. Touch the water.
+pub const SAY_START: u64 = 0
+// Osk | It spreads until something stops it. Your aunt used to say that. About ink, mostly.
+pub const SAY_SPREAD: u64 = 1
+// Neris | That'll do. Paper's ready when I am.
+pub const SAY_LIFT: u64 = 2
+// Osk | Go on, what colour is it? I can't tell. Never could. Is it good?
+pub const SAY_HUNG: u64 = 3
+// Neris | Ilaria's comb. She told me she'd lost it. She'd pawned it.
+pub const SAY_COMB: u64 = 4
+// Osk | The Harbour Office sends its regards. And a bill. Your aunt owed them a fair bit.
+pub const SAY_DEBT: u64 = 5
+// Neris | The whole city went white in one winter, and nobody will tell me how.
+pub const SAY_HALF_ALLEY: u64 = 6
+// Osk | That pot leaks. No, leave it. It's got rhythm.
+pub const SAY_POT: u64 = 7
+// Osk | That's the alley done. They're all just standing in it. Look at them.
+pub const SAY_ALLEY: u64 = 8
+// Neris | First instalment. The clerk had run out of red, so I lent him some.
+pub const SAY_PAID_ONE: u64 = 9
+// Osk | Carnival tonight. It always rains at Carnival. Bring in the one you want to keep.
+pub const SAY_CARNIVAL: u64 = 10
+// Neris | All of it. Off every wall and down the drains.
+pub const SAY_WASHED: u64 = 11
+// Osk | Every year, the rain. You get used to it. No. You don't.
+pub const SAY_RAIN: u64 = 12
+// Pim | I added dots. Do you want more dots? I have more dots.
+pub const SAY_PIM: u64 = 13
+// Sabela | I measured your print. It was crooked. It isn't now.
+pub const SAY_SABELA: u64 = 14
+// Tov | I was going to copy it. Then there was a wind. Mostly in my head.
+pub const SAY_TOV: u64 = 15
+// Osk | A guild, is it. They'll give you your money back if you leave. That's how you know they're worried.
+pub const SAY_GUILD: u64 = 16
+// Osk | I used to row buckets. Years back. Don't ask me what was in them.
+pub const SAY_BUCKETS: u64 = 17
+// Neris | The bookbinder has one of Ilaria's pages. It's blank. He says it was the best thing she ever made.
+pub const SAY_BINDER: u64 = 18
+// Osk | The whole market. I can hear it. Colour makes people louder, did you know that?
+pub const SAY_MARKET: u64 = 19
+// Neris | Second instalment. They wouldn't say what it was for. They wouldn't look at me, either.
+pub const SAY_PAID_TWO: u64 = 20
+// Neris | I followed the gutters this time. It doesn't wash away. It goes somewhere.
+pub const SAY_GUTTERS: u64 = 21
+// Neris | This isn't a debt. It's a list. "Bettina Orr. Yellow. One bucket."
+pub const SAY_LEDGER: u64 = 22
+// Pim | My gran's in the book. She gave green. She never said she had any green.
+pub const SAY_GRAN: u64 = 23
+// Osk | The water was coming up, that winter. Second step of San Vero, and it wasn't stopping.
+pub const SAY_WATER: u64 = 24
+// Osk | So we asked the sea what it wanted. And everybody brought a bucket.
+pub const SAY_ASKED: u64 = 25
+// Osk | Nobody stole it, Neris. We gave it. I rowed it out myself.
+pub const SAY_GAVE: u64 = 26
+// Osk | And the rain's the interest. Every Carnival, everything you'd made. I should have told you before you got so good.
+pub const SAY_INTEREST: u64 = 27
+// Neris | Ilaria never owed anybody. She was trying to buy it back.
+pub const SAY_BUYING: u64 = 28
+// Neris | The net mender says the nets come up heavy, with nothing in them. It's all still down there.
+pub const SAY_NETS: u64 = 29
+// Osk | I gave mine last. I thought, I'm only a gondolier. What do I need it for?
+pub const SAY_LAST: u64 = 30
+// Tov | Water doesn't keep things. It holds them till someone asks. I was asleep for some of that lesson.
+pub const SAY_HOLDS: u64 = 31
+// Sabela | I've worked out the size of the paper. You won't like it.
+pub const SAY_PAPER: u64 = 32
+// Neris | A print never takes the water. Only what's floating on it. So we get it to float.
+pub const SAY_FLOAT: u64 = 33
+// Osk | You want to comb the lagoon. With my boat. Well. I'll get the big comb.
+pub const SAY_BOAT: u64 = 34
+// Osk | There. See that glimmer? Take us over it. It'll want asking more than once.
+pub const SAY_GLIMMER: u64 = 35
+// Neris | Yellow. That's Bettina's.
+pub const SAY_WELL_1: u64 = 36
+// Pim | Gran! It's green! She did have green!
+pub const SAY_WELL_2: u64 = 37
+// Neris | Indigo. Hello again.
+pub const SAY_WELL_3: u64 = 38
+// Osk | That one weighed nothing. Pink, they told me. Belonged to a baby.
+pub const SAY_WELL_4: u64 = 39
+// Sabela | Verdigris. The harbour roof. Forty-one tiles of it.
+pub const SAY_WELL_5: u64 = 40
+// Neris | Saffron. The Contessa gave that. She said she'd been robbed.
+pub const SAY_WELL_6: u64 = 41
+// Tov | That's the sky off San Vero. I used to look at that.
+pub const SAY_WELL_7: u64 = 42
+// Neris | Purple, from the Opera. They gave the whole curtain.
+pub const SAY_WELL_8: u64 = 43
+// Osk | White. Now who gives away white? Somebody who'd run out, I suppose.
+pub const SAY_WELL_9: u64 = 44
+// Sabela | Gold. Seven rings. Someone wrote "sorry it isn't more."
+pub const SAY_WELL_10: u64 = 45
+// Neris | Black ink, from the bookbinder. And under it, a handwriting I know.
+pub const SAY_WELL_11: u64 = 46
+// Osk | Oh. So that's red. Nobody ever said it was warm.
+pub const SAY_WELL_12: u64 = 47
+// Neris | Everyone hold a corner. Paper down.
+pub const SAY_LAY: u64 = 48
+// Neris | We still pay, every Carnival. But the sea gets this year's, and we keep the pattern.
+pub const SAY_END: u64 = 49
+// Osk | What colour's the boat tomorrow?
+pub const SAY_TOMORROW: u64 = 50
+// Osk | Boats look better when something's wrong with them. This one's perfect. I'm nearly upset.
+pub const SAY_OWN_BOAT: u64 = 51
+// Neris | Ink over ink. The first print looks out through the second.
+pub const SAY_SECOND_BATH: u64 = 52
+// Osk | A tulip. From a tap of the hand. I've seen priests take longer.
+pub const SAY_TULIP: u64 = 53
+// Neris | It's copying me. It's copying my mistakes. I'll have to make better ones.
+pub const SAY_GANTRY: u64 = 54
+// Neris | She put gold in the ink. Real gold. No wonder she owed people.
+pub const SAY_GOLD: u64 = 55
+// Osk | That's a proper one, that has a name. Write it in the book.
+pub const SAY_PATTERN: u64 = 56
+// Neris | Third instalment. He pushed the ledger across the desk and said, "Read it."
+pub const SAY_PAID_THREE: u64 = 57
+// Pim | He lets me hang the low ones.
+pub const SAY_BOY: u64 = 58
+// Osk | They've started to argue about colours in the square. First good argument in years.
+pub const SAY_HALF_MARKET: u64 = 59
+// Osk | You can see the whole canal from the bend now. I mean, you can. I just hear people stop.
+pub const SAY_HALF_GRAND: u64 = 60
+// Neris | The rail makes everything sway. Like a floor on a boat.
+pub const SAY_WAVE: u64 = 61
+// Tov | If you leave the water alone, it does something better. Usually while I'm at lunch.
+pub const SAY_TIDE: u64 = 62
+// Sabela | Folded once down the middle. As it should have been from the start.
+pub const SAY_FOLD: u64 = 63
+// Osk | Where'd you want to start this year, then? Alley's white again. It's always white first.
+pub const SAY_THIRD_YEAR: u64 = 64
+// Osk | Last stretch. Out past the wall, it's all sky and complaints.
+pub const SAY_LAGOON: u64 = 65
+// Neris | Bettina gave the first bucket. She sells white bread under my awning and she never said a word.
+pub const SAY_BETTINA: u64 = 66
+// Neris | Every place in the city, and the instalment on the desk. Tonight, then.
+pub const SAY_READY_THREE: u64 = 67
+// Osk | Somebody's written from the next town. Heard we do walls.
+pub const SAY_LETTERS: u64 = 68
+// Pim | Can we do it again? Can we do a different one?
+pub const SAY_AGAIN: u64 = 69
+// Osk | The big ones move about, out here. Tide's got hold of them.
+pub const SAY_TIDE_WELLS: u64 = 70
+// Osk | One left. I know where it is. I've always known where that one is.
+pub const SAY_LAST_WELL: u64 = 71
+
+pub fn heard(g: Game, id: u64) -> bool { (g.told[id / 32] >> (id % 32).to_u32()) & 1 == 1 }
+
+fn due(g: Game, id: u64) -> bool {
+    let s = g.season
+    let shop = g.mode == 0
+    if g.mode == 1 {
+        if id == SAY_GLIMMER { return true }
+        if id == SAY_TIDE_WELLS { return g.woken == 4 && g.lagoon_t > 2.0 }
+        if id == SAY_LAST_WELL { return g.woken == 11 }
+        if id >= SAY_WELL_1 && id <= SAY_WELL_12 { return g.wells[id - SAY_WELL_1] >= 3 }
+        return id == SAY_LAY && g.woken == 12 && heard(g, SAY_WELL_12)
+    }
+    if g.mode == 2 { return id == SAY_END || (id == SAY_TOMORROW && heard(g, SAY_END)) }
+    if !shop || (id >= SAY_GLIMMER && id <= SAY_TOMORROW) || id == SAY_TIDE_WELLS || id == SAY_LAST_WELL { return false }
+    if id == SAY_LETTERS || id == SAY_AGAIN { return g.won == 1 }
+    if g.won == 1 { return false }
+    if id == SAY_START { return true }
+    if id == SAY_SPREAD { return g.drops >= 3 }
+    if id == SAY_LIFT { return g.count >= 6 && g.prints == 0 }
+    if id == SAY_HUNG { return g.prints >= 1 }
+    if id == SAY_COMB { return has(g, COMB) }
+    if id == SAY_DEBT { return g.prints >= 3 }
+    if id == SAY_HALF_ALLEY { return g.dressed >= 5 }
+    if id == SAY_POT { return has(g, DRIPPER) }
+    if id == SAY_ALLEY { return dressed_in(g, 0) == 10 }
+    if id == SAY_PAID_ONE { return s == 1 && g.debt_paid == 1 }
+    if id == SAY_CARNIVAL { return carnival_ready(g) }
+    if id == SAY_OWN_BOAT { return g.places[1].hung == 1 && g.dressed >= 7 }
+    if id == SAY_PATTERN { return has(g, PATTERN_BOOK) && g.book > 0 }
+    if s < 2 { return false }
+    if id == SAY_WASHED { return true }
+    if id == SAY_RAIN { return heard(g, SAY_WASHED) && g.count > 0 }
+    if id == SAY_PIM { return has(g, PIM) }
+    if id == SAY_SABELA { return has(g, SABELA) }
+    if id == SAY_TOV { return has(g, TOV) }
+    if id == SAY_GUILD { return g.guild > 0 }
+    if id == SAY_BUCKETS { return dressed_in(g, 1) >= 4 }
+    if id == SAY_HALF_MARKET { return dressed_in(g, 1) >= 7 }
+    if id == SAY_BINDER { return g.places[19].hung == 1 }
+    if id == SAY_MARKET { return dressed_in(g, 1) == 14 }
+    if id == SAY_PAID_TWO { return s == 2 && g.debt_paid == 1 }
+    if id == SAY_TULIP { return g.craft.flowers > 0 }
+    if id == SAY_GANTRY { return g.arm_step > 0 }
+    if id == SAY_SECOND_BATH { return g.craft.dips > 0 }
+    if id == SAY_BOY { return has(g, PAPER_BOY) && has(g, PIM) }
+    if id == SAY_WAVE { return has(g, SEA_WAVE) && g.craft.waves > 0 }
+    if id == SAY_TIDE { return has(g, TOV) && turning(g) }
+    if s < 3 { return false }
+    if id == SAY_THIRD_YEAR { return true }
+    if id == SAY_GUTTERS { return heard(g, SAY_THIRD_YEAR) && g.dressed >= 3 }
+    if id == SAY_FOLD { return has(g, FOLD_BOARD) && has(g, SABELA) }
+    if id == SAY_GOLD { return has(g, GOLD_LEAF) }
+    if id == SAY_LEDGER { return g.places[25].hung == 1 }
+    if id == SAY_GRAN { return heard(g, SAY_LEDGER) && has(g, PIM) }
+    if id == SAY_BETTINA { return heard(g, SAY_LEDGER) && dressed_in(g, 2) >= 6 }
+    if id == SAY_HALF_GRAND { return dressed_in(g, 2) >= 9 }
+    if id == SAY_WATER { return dressed_in(g, 2) >= 12 }
+    if id == SAY_ASKED { return heard(g, SAY_WATER) && dressed_in(g, 2) >= 16 }
+    if id == SAY_PAID_THREE { return s == 3 && g.debt_paid == 1 }
+    if id == SAY_READY_THREE { return s == 3 && carnival_ready(g) }
+    if id == SAY_GAVE { return heard(g, SAY_READY_THREE) || s == 4 }
+    if id == SAY_INTEREST { return heard(g, SAY_GAVE) }
+    if s < 4 { return false }
+    if id == SAY_BUYING { return heard(g, SAY_INTEREST) }
+    if id == SAY_LAGOON { return heard(g, SAY_BUYING) && g.prints > 2 }
+    if id == SAY_NETS { return g.places[45].hung == 1 }
+    if id == SAY_HOLDS { return heard(g, SAY_NETS) && dressed_in(g, 3) >= 6 }
+    if id == SAY_LAST { return dressed_in(g, 3) >= 9 }
+    if id == SAY_PAPER { return dressed_in(g, 3) >= 12 }
+    if id == SAY_FLOAT { return dressed_in(g, 3) == 14 }
+    id == SAY_BOAT && carnival_ready(g) && heard(g, SAY_FLOAT)
+}
+
+pub fn tell(mut g: Game, dt: f32) {
+    g.story_wait -= dt
+    if g.story_wait > 0.0 { return }
+    for i in 0..BEATS {
+        if heard(g, i) || !due(g, i) { continue }
+        g.told[i / 32] = g.told[i / 32] | (1u32 << (i % 32).to_u32())
+        g.story_wait = if g.mode == 1 { 3.6 } else { 7.5 }
+        note(mut g, EVENT_STORY, i.to_f32(), 0.0, 0.0, 0.0)
+        return
+    }
+    g.story_wait = 0.25
+}

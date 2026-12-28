@@ -1,0 +1,186 @@
+namespace sim
+
+// The places of Lacuna, in the order that docs/play/js/world/city.js builds
+// them, and what each one would like.
+
+pub const KIND_CLOTH: u32 = 0
+pub const KIND_BOAT: u32 = 1
+pub const KIND_HOUSE: u32 = 2
+pub const KIND_BRIDGE: u32 = 3
+pub const KIND_FOLK: u32 = 4
+pub const KIND_GRAND: u32 = 5
+
+@derive(Copy)
+pub struct Site {
+    kind: u32
+    wish: u32
+    second: u32
+}
+
+// District 1, the alley
+// Bettina's Bakery | She says white bread under a white awning is asking for trouble.
+// Osk's Gondola | "Any colour. I can't tell. Make it a good one."
+// Widow Marn's House | Marn wants to be able to find her own front door.
+// The Fishmonger's Wall | The gulls have been unkind to it.
+// Umbrella at the Well | Six chairs, one umbrella, no arguments so far.
+// The Washing Line | Four families share it. All of their shirts are white now.
+// The Cobbler's Awning | He would like customers to stop walking past.
+// The Tall House | Someone up there waves every morning.
+// Alley Pigeons | They will wear anything.
+// The Low Bridge | Everyone ducks. It would like to be worth ducking for.
+// District 2, the market canal
+// The Spice Stalls | Three stalls, forty spices, all of them the colour of flour.
+// The Melon Barge | Selling melons is hard when nobody can tell if they are ripe.
+// The Silk Merchant | A very particular man with nothing to be particular about.
+// Four Umbrellas | The noodle seller, the tea seller, the liar and the priest.
+// The Ferry | It crosses eleven times a day.
+// The Lantern Maker | White light through white glass on a white wall.
+// The Cheesemonger | The cheese, at least, still looks right.
+// The Market Crowd | Coats, scarves, one enormous hat.
+// The Apothecary | Every bottle is labelled by hand now.
+// The Bookbinder | He remembers marbled endpapers, and cried a little.
+// Market Bunting | Last hung for a wedding.
+// The Rope Walk House | Long and thin, like everyone who works there.
+// The Bridge of Sums | Built by accountants. It is exactly symmetrical.
+// Market Pigeons | Fatter than the alley ones.
+// District 3, the grand canal
+// Palazzo Orsolo | The Contessa will see you, but not in white.
+// The Harbour Office | It holds your aunt's debt, in a drawer, in triplicate.
+// The State Barge | Nine oars and a grievance.
+// Palazzo Bragadin | Two brothers, two doors, one wall.
+// The Old Customs House | They used to tax colour here. By weight.
+// The Opera Curtain | The next show is a tragedy. The curtain need not be.
+// Umbrellas at the Steps | Where people wait to be seen waiting.
+// Palazzo of the Seven Sisters | Four sisters. The others moved out.
+// The Guildhall | Four guilds, one door, a queue.
+// The Racing Gondolas | They cannot tell who won last year.
+// Palazzo Merlo | It hums when the tide turns.
+// The Glass House | Every pane was a colour once.
+// The Promenade | Good coats, walked slowly.
+// The Campanile | You can see all of it from up there. That was the trouble.
+// Palazzo Ventura | Bets are taken on the ground floor.
+// Regatta Flags | They have been practising without you.
+// San Vero | The dome was painted with the sky. Then with nothing.
+// The Hill Dome | It watches the lagoon, and always has.
+// District 4, the lagoon
+// The Salt Boat | It carries what is left when water goes.
+// The Fishing Fleet | They say the nets come up heavy, with nothing in them.
+// The Lido | Summer, waiting for permission.
+// The Net Mender | She has seen colours down there. Nobody asked.
+// The Lighthouse | It has been signalling the same word for sixty years.
+// The Pilot Boat | It knows where the deep places are.
+// The Sailmaker | Sails are only awnings that got away.
+// The Drowned Chapel | The bells still ring, underneath.
+// The Oyster Boats | Everything they open is white.
+// Lagoon Birds | They followed the colour out, and stayed.
+// The Boatbuilder | He built the bucket boats. He would like to forget them.
+// Kites | Somebody's children.
+// The Tall Ship | It came for a cargo that was never paid for.
+// The Sea Gate | The last thing the sea was asked to spare.
+pub fn site(id: u64) -> Site {
+    let kind: [u32; 56] = [0, 1, 2, 2, 0, 0, 0, 2, 4, 3, 0, 1, 2, 0, 1, 2, 0, 4, 2, 2, 0, 2, 3, 4, 2, 2, 1, 2, 2, 0, 0, 2, 2, 1, 2, 2, 4, 5, 2, 0, 5, 5, 1, 1, 0, 2, 5, 1, 2, 5, 1, 4, 2, 4, 1, 5]
+    let wish: [u32; 56] = [0, 1, 5, 1, 0, 4, 2, 3, 0, 1, 0, 5, 2, 0, 4, 1, 2, 0, 3, 2, 4, 5, 3, 1, 3, 1, 2, 4, 1, 4, 0, 3, 2, 1, 4, 0, 2, 5, 1, 4, 3, 5, 5, 2, 0, 4, 1, 1, 2, 3, 5, 4, 2, 0, 4, 3]
+    let second: [u32; 56] = [2, 0, 1, 4, 4, 0, 0, 5, 5, 3, 4, 1, 0, 1, 0, 0, 5, 4, 5, 3, 0, 2, 1, 0, 2, 3, 0, 1, 5, 0, 1, 0, 3, 4, 2, 2, 0, 1, 2, 0, 0, 3, 1, 4, 5, 2, 3, 0, 0, 1, 2, 0, 5, 1, 5, 2]
+    Site { kind: kind[id], wish: wish[id], second: second[id] }
+}
+
+pub fn district(id: u64) -> u64 { if id < 10 { 0 } else if id < 24 { 1 } else if id < 42 { 2 } else { 3 } }
+pub fn district_from(d: u64) -> u64 { if d == 0 { 0 } else if d == 1 { 10 } else if d == 2 { 24 } else if d == 3 { 42 } else { 56 } }
+
+// Streets open one season at a time.
+pub fn open_until(g: Game) -> u64 { if g.season >= 4 { SPOTS } else { district_from(g.season.to_u64()) } }
+
+// Tastes move on. A place that has been given what it asked for asks for the
+// next thing, and in a new city everybody starts from somewhere else.
+pub fn wish_of(g: Game, id: u64) -> u64 {
+    (site(id).wish.to_u64() + g.places[id].worn.to_u64() * (1 + id % 2 * 4) + g.city.to_u64() * (id * 7 % 5 + 1)) % 6
+}
+pub fn second_of(g: Game, id: u64) -> u64 {
+    let apart = (site(id).second.to_u64() + 6 - site(id).wish.to_u64()) % 6
+    (wish_of(g, id) + std.num.max(apart, 1)) % 6
+}
+
+// What the whole city pays goes up as the season's canal opens, and older
+// streets keep nearly in step, so that where a print goes is about more than coins.
+pub fn place_value(g: Game, id: u64) -> f64 {
+    let d = district(id)
+    let base: [f64; 4] = [1.4, 11.0, 100.0, 900.0]
+    let now = std.num.min(g.season, 4).to_u64() - 1
+    let old = if d < now { 0.8 } else { 1.0 }
+    base[now] * old * (1.0 + 0.03 * (id - district_from(d)).to_f64())
+}
+
+// How well a print grants a place's wishes. 1 is "it's lovely, thank you".
+pub fn granted(g: Game, q: [f32; 6], id: u64) -> f64 {
+    let first = 1.3 + 1.4 * q[wish_of(g, id)].to_f64() * g.rig.wish
+    if !has(g, SLATE) { return first }
+    first + 0.9 * q[second_of(g, id)].to_f64() * g.rig.wish
+}
+
+pub fn dressed_in(g: Game, d: u64) -> u64 {
+    let n: u64 = 0
+    for i in district_from(d)..district_from(d + 1) { if g.places[i].hung == 1 { n += 1 } }
+    n
+}
+
+// The next few places to ask. New places come first, in order down the canal.
+// One of them may be holding out for something particular: it waits beside the
+// others and never takes a choice away. When everything is in colour, the ones
+// that gained least ask again.
+pub fn ask(mut g: Game) {
+    let n = g.rig.asks.to_u64()
+    let found: u64 = 0
+    let end = open_until(g)
+    let waiting = false
+    for i in 0..4u64 { g.asks[i] = SPOTS.to_u32() }
+    for i in 0..end {
+        if found >= n || g.places[i].hung == 1 { continue }
+        if holds_out(g, i) {
+            if waiting { continue }
+            waiting = true
+            n = std.num.min(n + 1, 4)
+        }
+        g.asks[found] = i.to_u32()
+        found += 1
+    }
+    while found < n {
+        let best = SPOTS
+        let least: f64 = 0.0
+        for i in 0..end {
+            let taken = g.places[i].hung == 0
+            for k in 0..found { if g.asks[k].to_u64() == i { taken = true } }
+            if taken { continue }
+            let rel = g.places[i].pay / place_value(g, i)
+            if best == SPOTS || rel < least {
+                best = i
+                least = rel
+            }
+        }
+        if best == SPOTS { return }
+        g.asks[found] = best.to_u32()
+        found += 1
+    }
+}
+
+pub fn kind_factor(g: Game, id: u64) -> f64 { g.rig.kind[site(id).kind.to_u64()] }
+
+// Coins a second from everything that is hanging.
+pub fn footfall(mut g: Game) -> f64 {
+    let sum: f64 = 0.0
+    for i in 0..SPOTS {
+        let p = g.places[i]
+        if p.hung == 0 { continue }
+        let e = p.pay * 0.011 * g.rig.foot
+        if gift_of(i) == GIFT_CORNER { e *= 2.5 }
+        if has(g, NEIGHBOURS) {
+            let left = i > 0 && g.places[i - 1].hung == 1
+            let right = i + 1 < SPOTS && g.places[i + 1].hung == 1
+            if left || right { e *= 1.5 }
+        }
+        if has(g, G_PERENNIAL) { e *= 1.0 + unit(p.since / 150.0).to_f64() }
+        if g.song > 0.0 { e *= 2.0 }
+        g.places[i].earns = e
+        sum += e
+    }
+    sum
+}

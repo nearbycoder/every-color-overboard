@@ -1,0 +1,308 @@
+namespace sim
+
+// What the browser may ask for. JavaScript owns three pieces of memory: the
+// game record, the live bath (480 marks), and a pool of 65 sheets of 480.
+
+@export("game_size")
+pub fn game_size() -> u32 { std.mem.size_of<Game>().to_u32() }
+
+@export("game_new")
+pub fn game_new(mut g: Game, seed: u32) {
+    g = Game { seed: (seed.to_u64() % 2147483646 + 1).to_u32() }
+    equip(mut g)
+}
+
+@export("game_step")
+pub fn game_step(mut g: Game, mut bath: [Mark], mut pool: [Mark], dt: f32) {
+    let d = fclamp(dt, 0.0, 0.1)
+    g.clock += d.to_f64()
+    pour(mut g, d)
+    flow(mut g, mut bath, d)
+    if g.mode == 0 {
+        machines(mut g, mut bath, mut pool, d)
+        if g.chain_left > 0.0 {
+            g.chain_left -= d
+            if g.chain_left <= 0.0 { g.chain = 0 }
+        }
+        if g.song > 0.0 { g.song -= d }
+        for i in 0..SPOTS { if g.places[i].hung == 1 { g.places[i].since += d } }
+        g.income = footfall(mut g)
+        earn(mut g, g.income * d.to_f64())
+    }
+    if g.mode == 0 || g.mode == 3 { onlookers(mut g, bath, d) }
+    tell(mut g, d)
+}
+
+@export("game_press")
+pub fn game_press(mut g: Game, mut bath: [Mark], x: f32, y: f32) { press(mut g, mut bath, x, y) }
+
+// Touch the water with the comb and no ink, for keys and gamepads.
+@export("game_begin")
+pub fn game_begin(mut g: Game, mut bath: [Mark], x: f32, y: f32) {
+    if g.held == 1 || (g.mode != 0 && g.mode != 3) { return }
+    stroke_done(mut g, mut bath)
+    g.pouring = 0
+    remember(mut g)
+    stroke_begin(mut g, x, y)
+    g.stroke_from_x = x
+    g.stroke_from_y = y
+}
+
+@export("game_drag")
+pub fn game_drag(mut g: Game, mut bath: [Mark], x: f32, y: f32) { drag_to(mut g, mut bath, x, y) }
+
+@export("game_release")
+pub fn game_release(mut g: Game, mut bath: [Mark]) {
+    g.pouring = 0
+    stroke_done(mut g, mut bath)
+}
+
+@export("game_sweep")
+pub fn game_sweep(mut g: Game, mut bath: [Mark], x: f32, y: f32, dx: f32, dy: f32) { one_button(mut g, mut bath, x, y, dx, dy) }
+
+// Somebody is reading a list, so nobody touches their print.
+@export("game_busy")
+pub fn game_busy(mut g: Game) { g.still = 0.0 }
+
+@export("game_undo")
+pub fn game_undo(mut g: Game) -> u32 { if take_back(mut g) { 1 } else { 0 } }
+
+@export("game_skim")
+pub fn game_skim(mut g: Game) -> u32 { if skim(mut g) { 1 } else { 0 } }
+
+@export("game_lift")
+pub fn game_lift(mut g: Game, mut bath: [Mark], mut pool: [Mark]) -> u32 {
+    g.still = 0.0
+    g.boy_has = 0
+    if lift(mut g, mut bath, mut pool) { 1 } else { 0 }
+}
+
+@export("game_put_back")
+pub fn game_put_back(mut g: Game) -> u32 { if put_back(mut g) { 1 } else { 0 } }
+
+@export("game_hang")
+pub fn game_hang(mut g: Game, mut bath: [Mark], mut pool: [Mark], which: u32) -> u32 {
+    if hang(mut g, mut bath, mut pool, which.to_u64()) { 1 } else { 0 }
+}
+
+@export("game_dip")
+pub fn game_dip(mut g: Game, mut bath: [Mark]) -> u32 { if dip(mut g, mut bath) { 1 } else { 0 } }
+
+// Choosing an ink puts the pots under the hand's control; choosing it again
+// lets them go back to taking turns.
+@export("game_pot")
+pub fn game_pot(mut g: Game, pot: u32) {
+    if pot > 5 || g.pots[pot.to_u64()] == 0 { return }
+    if g.pot == pot { g.rotate = 1 - g.rotate } else { g.rotate = 0 }
+    g.pot = pot
+}
+
+@export("game_step_pot")
+pub fn game_step_pot(mut g: Game, by: u32) {
+    g.rotate = 0
+    for _k in 0..6u32 {
+        g.pot = (g.pot + by) % 6
+        if g.pots[g.pot.to_u64()] > 0 { return }
+    }
+}
+
+@export("game_set_pot")
+pub fn game_set_pot(mut g: Game, pot: u32, ink: u32) -> u32 {
+    if pot > 5 || !ink_owned(g, ink.to_u64()) { return 0 }
+    for i in 0..6u64 { if g.pots[i] == ink { g.pots[i] = g.pots[pot.to_u64()] } }
+    g.pots[pot.to_u64()] = ink
+    g.palette = 0
+    1
+}
+
+@export("game_drag_tool")
+pub fn game_drag_tool(mut g: Game, tool: u32) -> u32 {
+    if !drag_owned(g, tool) { return 0 }
+    g.drag_tool = tool
+    g.comb = comb_for(g, tool)
+    1
+}
+
+@export("game_drop_tool")
+pub fn game_drop_tool(mut g: Game, tool: u32) -> u32 {
+    if !drop_owned(g, tool) { return 0 }
+    g.drop_tool = tool
+    1
+}
+
+pub const SWITCH_ROTATE: u32 = 0
+pub const SWITCH_TWIN: u32 = 1
+pub const SWITCH_FOLD: u32 = 2
+pub const SWITCH_TIDE: u32 = 3
+pub const SWITCH_BOY: u32 = 4
+pub const SWITCH_ASSIST: u32 = 5
+pub const SWITCH_STENCIL: u32 = 6
+
+@export("game_switch")
+pub fn game_switch(mut g: Game, which: u32, to: u32) {
+    let on = std.num.min(to, 1)
+    if which == SWITCH_ROTATE { g.rotate = on }
+    if which == SWITCH_TWIN && has(g, TWIN_NIB) { g.twin = on }
+    if which == SWITCH_FOLD && has(g, FOLD_BOARD) {
+        g.fold = on
+        g.touched += 1
+    }
+    if which == SWITCH_TIDE && has(g, D_TIDE) { g.tide = on }
+    if which == SWITCH_BOY { g.boy_off = on }
+    if which == SWITCH_ASSIST { g.assist = on }
+    if which == SWITCH_STENCIL && (to == 0 || (to < 4 && has(g, STENCIL_BAND + to.to_u64() - 1))) { g.stencil = to }
+}
+
+@export("game_buy")
+pub fn game_buy(mut g: Game, id: u32) -> u32 { if id.to_u64() < UPGRADES && buy(mut g, id.to_u64()) { 1 } else { 0 } }
+
+@export("game_price")
+pub fn game_price(g: Game, id: u32) -> f64 { if id.to_u64() < UPGRADES { price(g, id.to_u64()) } else { 0.0 } }
+
+// 0 hidden, 1 on the shelf, 2 on the shelf and affordable, 3 in use, 4 paid for
+// and put away.
+@export("game_shelf")
+pub fn game_shelf(g: Game, id: u32) -> u32 {
+    let k = id.to_u64()
+    if k >= UPGRADES { return 0 }
+    if g.own[k] >= card(k).most { return 3 }
+    if g.known[k] > 0 { return 4 }
+    if !listed(g, k) { return 0 }
+    if affordable(g, k) { 2 } else { 1 }
+}
+
+@export("game_group")
+pub fn game_group(id: u32) -> u32 { if id.to_u64() < UPGRADES { group_of(id.to_u64()).to_u32() } else { 0 } }
+
+@export("game_group_room")
+pub fn game_group_room(group: u32) -> u32 { group_room(group.to_u64()) }
+
+// The upgrade that would be put away to use this one, or 130 for none.
+@export("game_makes_way")
+pub fn game_makes_way(g: Game, id: u32) -> u32 { if id.to_u64() < UPGRADES { makes_way(g, id.to_u64()).to_u32() } else { UPGRADES.to_u32() } }
+
+@export("game_swap")
+pub fn game_swap(mut g: Game, id: u32) -> u32 { if swap(mut g, id.to_u64()) { 1 } else { 0 } }
+
+@export("game_put_away")
+pub fn game_put_away(mut g: Game, id: u32) -> u32 { if put_away(mut g, id.to_u64()) { 1 } else { 0 } }
+
+@export("game_gift")
+pub fn game_gift(spot: u32) -> u32 { if spot.to_u64() < SPOTS { gift_of(spot.to_u64()) } else { 0 } }
+
+@export("game_manner")
+pub fn game_manner(spot: u32) -> u32 { if spot.to_u64() < SPOTS { manner_of(spot.to_u64()) } else { 0 } }
+
+@export("game_holds_out")
+pub fn game_holds_out(g: Game, spot: u32) -> u32 { if spot.to_u64() < SPOTS && holds_out(g, spot.to_u64()) { 1 } else { 0 } }
+
+@export("game_palette")
+pub fn game_palette(mut g: Game, set: u32) -> u32 { if choose_palette(mut g, set) { 1 } else { 0 } }
+
+@export("game_palette_ink")
+pub fn game_palette_ink(set: u32, i: u32) -> u32 { if set.to_u64() < PALETTES && i < 10 { palette_ink(set.to_u64(), i.to_u64()).to_u32() } else { 0 } }
+
+@export("game_drawer")
+pub fn game_drawer(id: u32) -> u32 { if id.to_u64() < UPGRADES { card(id.to_u64()).drawer } else { 9 } }
+
+@export("game_guild")
+pub fn game_guild(mut g: Game, guild: u32) -> u32 { if join_guild(mut g, guild) { 1 } else { 0 } }
+
+@export("game_guest")
+pub fn game_guest(mut g: Game, guild: u32) -> u32 { if invite_guest(mut g, guild) { 1 } else { 0 } }
+
+@export("game_regather")
+pub fn game_regather(mut g: Game) { regather(mut g) }
+
+@export("game_offer")
+pub fn game_offer(g: Game, spot: u32) -> f64 { if spot.to_u64() < SPOTS { wanted(g, spot.to_u64()) } else { 0.0 } }
+
+@export("game_wish")
+pub fn game_wish(g: Game, spot: u32, second: u32) -> u32 {
+    if spot.to_u64() >= SPOTS { return 0 }
+    if second == 1 { second_of(g, spot.to_u64()).to_u32() } else { wish_of(g, spot.to_u64()).to_u32() }
+}
+
+@export("game_best_ask")
+pub fn game_best_ask(g: Game) -> u32 { best_ask(g).to_u32() }
+
+@export("game_debt")
+pub fn game_debt(g: Game) -> f64 { debt(g) }
+
+@export("game_pay_debt")
+pub fn game_pay_debt(mut g: Game) -> u32 { if pay_debt(mut g) { 1 } else { 0 } }
+
+@export("game_carnival_ready")
+pub fn game_carnival_ready(g: Game) -> u32 { if carnival_ready(g) { 1 } else { 0 } }
+
+@export("game_open")
+pub fn game_open(g: Game) -> u32 { open_until(g).to_u32() }
+
+@export("game_open_done")
+pub fn game_open_done(g: Game) -> u32 { open_places(g).to_u32() }
+
+@export("game_pigment_due")
+pub fn game_pigment_due(g: Game) -> f64 { pigment_due(g) }
+
+@export("game_banner")
+pub fn game_banner(g: Game, rule: u32) -> u32 { banner_for(g, rule).to_u32() }
+
+@export("game_carnival")
+pub fn game_carnival(mut g: Game, mut pool: [Mark], first: u32, second: u32) -> u32 { if carnival(mut g, mut pool, first, second) { 1 } else { 0 } }
+
+@export("game_set_out")
+pub fn game_set_out(mut g: Game) -> u32 { if set_out(mut g) { 1 } else { 0 } }
+
+@export("game_row")
+pub fn game_row(mut g: Game, mut bath: [Mark], x: f32, y: f32, rowing: u32, dt: f32) { row(mut g, mut bath, x, y, rowing == 1, fclamp(dt, 0.0, 0.1)) }
+
+@export("game_well")
+pub fn game_well(g: Game, i: u32, axis: u32) -> f32 {
+    if i.to_u64() >= wells_open(g) { return -1.0 }
+    let p = well_at(g, i.to_u64())
+    if axis == 0 { p.x } else { p.y }
+}
+
+@export("game_lay_final")
+pub fn game_lay_final(mut g: Game, mut bath: [Mark], mut pool: [Mark]) -> u32 { if lay_final(mut g, mut bath, mut pool) { 1 } else { 0 } }
+
+@export("game_carry_on")
+pub fn game_carry_on(mut g: Game) { carry_on(mut g) }
+
+@export("game_commission")
+pub fn game_commission(mut g: Game, id: u32) -> u32 { if take_commission(mut g, id) { 1 } else { 0 } }
+
+@export("game_deliver")
+pub fn game_deliver(mut g: Game, mut bath: [Mark], mut pool: [Mark]) -> u32 { deliver(mut g, mut bath, mut pool) }
+
+@export("game_letter")
+pub fn game_letter(g: Game, bath: [Mark], what: u32) -> f32 { letter(g, bath, what) }
+
+@export("game_leave_commission")
+pub fn game_leave_commission(mut g: Game) { leave_commission(mut g) }
+
+@export("game_away")
+pub fn game_away(mut g: Game, seconds: f64) -> f64 { away(mut g, seconds) }
+
+@export("game_trouble")
+pub fn game_trouble(g: Game, bath: [Mark], pool: [Mark]) -> u32 { trouble(g, bath, pool) }
+
+@export("game_resume")
+pub fn game_resume(mut g: Game, mut bath: [Mark]) { resume(mut g, mut bath) }
+
+@export("game_settled")
+pub fn game_settled(g: Game) -> u32 { settled(g).to_u32() }
+
+@export("game_ink_at")
+pub fn game_ink_at(bath: [Mark], count: u32, x: f32, y: f32) -> u32 { ink_at(bath, count.to_u64(), x, y).to_u32() }
+
+@export("game_pattern")
+pub fn game_pattern(g: Game) -> u32 { recognise(g.craft) }
+
+@export("game_ink")
+pub fn game_ink(ink: u32, what: u32) -> f32 {
+    let k = ink.to_u64()
+    if what < 3 { return ink_channel(k, what) }
+    if what == 3 { return ink_nature(k).to_f32() }
+    ink_note(k).to_f32()
+}

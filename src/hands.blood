@@ -1,0 +1,492 @@
+namespace sim
+
+// Neris's hands: what a press, a drag and a single button do with each tool.
+
+pub const DRAG_BREATH: u32 = 0
+pub const DRAG_COMB: u32 = 1
+pub const DRAG_RAKE: u32 = 2
+pub const DRAG_FINE: u32 = 3
+pub const DRAG_EDDY: u32 = 4
+pub const DRAG_STYLUS: u32 = 5
+pub const DROP_DROPPER: u32 = 0
+pub const DROP_BRUSH: u32 = 1
+pub const DROP_FLOWER: u32 = 2
+pub const DROP_GALL: u32 = 3
+pub const DROP_RINGS: u32 = 4
+
+pub fn drag_of(id: u64) -> u32 {
+    if id == COMB { DRAG_COMB } else if id == RAKE { DRAG_RAKE } else if id == FINE_COMB { DRAG_FINE } else if id == EDDY_STICK { DRAG_EDDY } else if id == STYLUS { DRAG_STYLUS } else { DRAG_BREATH }
+}
+
+pub fn drop_of(id: u64) -> u32 {
+    if id == BRUSH { DROP_BRUSH } else if id == TULIP { DROP_FLOWER } else if id == GALL { DROP_GALL } else if id == RINGS { DROP_RINGS } else { DROP_DROPPER }
+}
+
+pub fn drag_owned(g: Game, tool: u32) -> bool {
+    if tool == DRAG_BREATH { return true }
+    if tool == DRAG_COMB { return has(g, COMB) }
+    if tool == DRAG_RAKE { return has(g, RAKE) }
+    if tool == DRAG_FINE { return has(g, FINE_COMB) }
+    if tool == DRAG_EDDY { return has(g, EDDY_STICK) }
+    tool == DRAG_STYLUS && has(g, STYLUS)
+}
+
+pub fn drop_owned(g: Game, tool: u32) -> bool {
+    if tool == DROP_DROPPER { return true }
+    if tool == DROP_BRUSH { return has(g, BRUSH) }
+    if tool == DROP_FLOWER { return has(g, TULIP) }
+    if tool == DROP_GALL { return has(g, GALL) }
+    tool == DROP_RINGS && has(g, RINGS)
+}
+
+pub fn is_comb(tool: u32) -> bool { tool >= DRAG_COMB && tool <= DRAG_FINE }
+
+// The bar in Neris's hand, with everything that has been done to it.
+pub fn comb_for(g: Game, tool: u32) -> Comb {
+    let c = Comb { tines: 1.0, spacing: 0.1, reach: 0.085, pull: 0.1 }
+    if tool == DRAG_COMB { c = Comb { tines: 7.0, spacing: 0.085, reach: 0.021, pull: 0.17 } }
+    if tool == DRAG_RAKE { c = Comb { tines: 5.0, spacing: 0.2, reach: 0.036, pull: 0.21 } }
+    if tool == DRAG_FINE { c = Comb { tines: 24.0, spacing: 0.04, reach: 0.0095, pull: 0.1 } }
+    if tool == DRAG_STYLUS { c = Comb { tines: 1.0, spacing: 0.1, reach: 0.017, pull: 0.15 } }
+    if is_comb(tool) && has(g, LONG_TEETH) { c.pull *= 1.6 }
+    if tool != DRAG_BREATH && has(g, THICK_SIZE) {
+        c.reach *= 0.72
+        c.spacing *= 0.85
+        c.tines = std.f32.floor(c.tines * 1.18 + 0.5)
+    }
+    if is_comb(tool) && has(g, P_TEETH) {
+        c.tines = std.f32.floor(c.tines * 1.5)
+        c.spacing *= 0.667
+        c.reach *= 0.75
+    }
+    c
+}
+
+// ---- Taking things back
+
+pub fn remember(mut g: Game) {
+    if g.past_count == 8 {
+        for i in 1..8u64 { g.past[i - 1] = g.past[i] }
+        g.past_count = 7
+    }
+    g.past[g.past_count.to_u64()] = Past { count: g.count, drops: g.drops, strokes: g.strokes, pot: g.pot, craft: g.craft }
+    g.past_count += 1
+}
+
+pub fn take_back(mut g: Game) -> bool {
+    if g.past_count == 0 || g.held == 1 { return false }
+    g.past_count -= 1
+    let was = g.past[g.past_count.to_u64()]
+    if was.count > g.count { return false }
+    g.count = was.count
+    g.drops = was.drops
+    g.strokes = was.strokes
+    g.craft = was.craft
+    g.pot = was.pot
+    g.eddy = 0
+    g.eddies = 0
+    g.pouring = 0
+    g.stroking = 0
+    g.last_r = 0.0
+    g.touched += 1
+    for i in 0..MOTIONS { if g.motions[i].mark >= g.count { g.motions[i] = Motion {} } }
+    true
+}
+
+// ---- Drops
+
+// Next filled pot, so that colours take turns without anyone asking.
+pub fn turn_pot(mut g: Game) {
+    for k in 1..7u32 {
+        let i = (g.pot + k) % 6
+        if g.pots[i.to_u64()] > 0 {
+            g.pot = i
+            return
+        }
+    }
+}
+
+pub fn pot_ink(g: Game) -> u64 {
+    let ink = g.pots[g.pot.to_u64()].to_u64()
+    if ink == 0 { 1 } else { ink }
+}
+
+// A filled pot other than `ink`, for flowers with hearts and brushes with luck.
+pub fn other_ink(mut g: Game, ink: u64) -> u64 {
+    let from = (rand(mut g) * 5.99).to_u64()
+    for k in 0..6u64 {
+        let v = g.pots[(from + k) % 6].to_u64()
+        if v > 0 && v != ink { return v }
+    }
+    ink
+}
+
+pub fn opposite_ink(g: Game, ink: u64) -> u64 {
+    let light = std.f32.sqrt(ink_light(ink))
+    let best = ink
+    let gap: f32 = 0.0
+    for k in 0..6u64 {
+        let v = g.pots[k].to_u64()
+        if v == 0 { continue }
+        let d = std.f32.abs(std.f32.sqrt(ink_light(v)) - light)
+        if d > gap {
+            gap = d
+            best = v
+        }
+    }
+    best
+}
+
+// Ink reaches the water, and the craft of the print is brought up to date.
+pub fn land(mut g: Game, mut bath: [Mark], ink: u64, x: f32, y: f32, r: f32, wait: f32) -> u64 {
+    let at = drop_ink(mut g, mut bath, ink, x, y, r, 0.55)
+    if at >= MARKS {
+        note(mut g, EVENT_FULL, 0.0, x, y, 0.0)
+        return at
+    }
+    if wait > 0.0 {
+        for i in 0..MOTIONS { if g.motions[i].kind == GROW_DROP && g.motions[i].mark.to_u64() == at { g.motions[i].t = -wait / 0.55 } }
+    }
+    if ink > 0 {
+        g.craft.drops += 1
+        g.ink_used[ink] += r * r
+        if ink_nature(ink) != NATURE_PLAIN { g.craft.exotic += 1 }
+        if ink_nature(ink) == NATURE_SHY { g.craft.shy += 1 }
+    }
+    if turning(g) { g.craft.turned += 1 }
+    note(mut g, EVENT_DROP, ink.to_f32(), x, y, r.to_f64())
+    at
+}
+
+pub fn turning(g: Game) -> bool { has(g, T_WATER) || (has(g, D_TIDE) && g.tide == 1) || ruled(g, RULE_WINDS) }
+
+priv fn pin(mut g: Game, mut bath: [Mark], x: f32, y: f32, dx: f32, dy: f32, length: f32, pull: f32, reach: f32, wait: f32) {
+    let m = Mark { kind: MARK_COMB, x: x, y: y, a: dx, b: dy, c: 0.001, d: 0.0006, e: 0.1, f: 1.0, g: reach }
+    let at = add(mut g, mut bath, m)
+    if at < MARKS { animate(mut g, mut bath, Motion { kind: GROW_SWEEP, mark: at.to_u32(), t: -wait, span: 0.4, from: 0.001, to: length, pull: pull }) }
+}
+
+pub fn leaf_ink(g: Game) -> u64 {
+    if ink_owned(g, 5) { 5 } else if ink_owned(g, 7) { 7 } else { 1 }
+}
+
+// A tulip the way it is taught: a stem pulled through green, a drop of colour,
+// a smaller drop inside it, and the stylus drawn out of the top three times.
+pub fn tulip(mut g: Game, mut bath: [Mark], ink: u64, x: f32, y: f32, s: f32) {
+    let green = leaf_ink(g)
+    let heart = other_ink(mut g, ink)
+    let _ = drop_ink(mut g, mut bath, green, x, y - 1.5 * s, 0.6 * s, 0.4)
+    pin(mut g, mut bath, x, y - 1.1 * s, 0.0, -1.0, 2.3 * s, 1.7 * s, 0.16 * s, 0.35)
+    pin(mut g, mut bath, x, y - 1.9 * s, -0.78, 0.625, 1.7 * s, 1.1 * s, 0.2 * s, 0.5)
+    pin(mut g, mut bath, x, y - 1.7 * s, 0.78, 0.625, 1.5 * s, 0.95 * s, 0.2 * s, 0.6)
+    let _ = drop_ink(mut g, mut bath, ink, x, y, s, 0.4)
+    let _ = drop_ink(mut g, mut bath, heart, x, y - 0.2 * s, 0.5 * s, 0.4)
+    pin(mut g, mut bath, x, y - 1.5 * s, 0.0, 1.0, 0.9 * s, 0.45 * s, 0.25 * s, 0.9)
+    pin(mut g, mut bath, x - 0.3 * s, y + 0.1 * s, -0.42, 0.907, 1.5 * s, 0.95 * s, 0.19 * s, 1.0)
+    pin(mut g, mut bath, x + 0.3 * s, y + 0.1 * s, 0.42, 0.907, 1.5 * s, 0.95 * s, 0.19 * s, 1.1)
+    pin(mut g, mut bath, x, y + 0.2 * s, 0.0, 1.0, 1.35 * s, 0.8 * s, 0.17 * s, 1.2)
+}
+
+pub fn carnation(mut g: Game, mut bath: [Mark], ink: u64, x: f32, y: f32, s: f32) {
+    let green = leaf_ink(g)
+    let heart = other_ink(mut g, ink)
+    let _ = drop_ink(mut g, mut bath, green, x, y - 1.4 * s, 0.6 * s, 0.4)
+    pin(mut g, mut bath, x, y - 1.0 * s, 0.0, -1.0, 2.4 * s, 1.7 * s, 0.15 * s, 0.35)
+    let _ = drop_ink(mut g, mut bath, ink, x, y, 1.05 * s, 0.4)
+    let _ = drop_ink(mut g, mut bath, heart, x, y - 0.1 * s, 0.72 * s, 0.4)
+    let _ = drop_ink(mut g, mut bath, ink, x, y - 0.2 * s, 0.42 * s, 0.4)
+    for k in 0..7u32 {
+        let a = -1.2 + 0.4 * k.to_f32()
+        pin(mut g, mut bath, x, y - 0.35 * s, std.f32.sin(a), std.f32.cos(a), 1.75 * s, 0.62 * s, 0.1 * s, 0.9 + 0.08 * k.to_f32())
+    }
+}
+
+pub fn flower(mut g: Game, mut bath: [Mark], ink: u64, x: f32, y: f32, size: f32) {
+    let s = 0.052 * size
+    let fy = fclamp(y, 0.17, 0.92)
+    let frilled = has(g, CARNATION) && g.flower_turn % 2 == 1
+    g.flower_turn += 1
+    let pair = has(g, G_TRELLIS) && std.f32.abs(x - BATH_W * 0.5) > 0.06
+    for k in 0..2u32 {
+        if k == 1 && !pair { break }
+        if room(g) < 20 { break }
+        let fx = if k == 0 { x } else { BATH_W - x }
+        if frilled { carnation(mut g, mut bath, ink, fx, fy, s) } else { tulip(mut g, mut bath, ink, fx, fy, s) }
+        g.craft.flowers += 1
+        g.craft.drops += 1
+        g.ink_used[ink] += 0.004
+        note(mut g, EVENT_FLOWER, ink.to_f32(), fx, fy, 0.0)
+    }
+    if has(g, G_BEES) && g.mode == 0 {
+        let gift = std.f64.max(3.0, g.rig.toss * g.rig.worth * 2.5 * std.f64.sqrt(place_value(g, open_until(g) - 1)) * 3.0).floor()
+        earn(mut g, gift)
+        note(mut g, EVENT_BONUS, 1.0, x, fy, gift)
+    }
+}
+
+pub fn drop_size(g: Game) -> f32 { 0.13 * g.rig.drop }
+
+fn bead(mut g: Game, mut bath: [Mark], x: f32, y: f32) {
+    let ink = pot_ink(g)
+    let r = drop_size(g)
+    if g.drop_tool == DROP_BRUSH {
+        let mixed = ink
+        for k in 0..9u32 {
+            let a = rand(mut g) * 6.283
+            let d = 0.19 * std.f32.sqrt(rand(mut g))
+            if k % 3 == 2 { mixed = other_ink(mut g, ink) }
+            let bx = fclamp(x + d * std.f32.cos(a), 0.01, 1.49)
+            let by = fclamp(y + d * std.f32.sin(a), 0.01, 0.99)
+            let br = r * (0.2 + 0.2 * rand(mut g))
+            let _ = land(mut g, mut bath, mixed, bx, by, br, 0.03 * k.to_f32())
+            g.craft.beads += 1
+        }
+        return
+    }
+    if g.drop_tool == DROP_GALL {
+        let _ = land(mut g, mut bath, 0, x, y, r * 0.8, 0.0)
+        g.craft.gall += 1
+        return
+    }
+    if g.drop_tool == DROP_RINGS {
+        for k in 0..5u32 {
+            let _ = land(mut g, mut bath, if k % 2 == 0 { ink } else { 0u64 }, x, y, r * 0.62, 0.22 * k.to_f32())
+            g.craft.rings += 1
+        }
+        return
+    }
+    if g.drop_tool == DROP_FLOWER {
+        flower(mut g, mut bath, ink, x, y, std.f32.sqrt(g.rig.drop))
+        return
+    }
+    // The plain dropper, and everything that has been taught to follow it.
+    g.seeds += 1
+    if has(g, G_SEED) && g.seeds % 4 == 0 {
+        flower(mut g, mut bath, ink, x, y, std.f32.sqrt(g.rig.drop))
+        return
+    }
+    let inside = g.last_r > 0.0 && (x - g.last_x) * (x - g.last_x) + (y - g.last_y) * (y - g.last_y) < g.last_r * g.last_r * 0.5
+    if inside { g.craft.strata += 1 }
+    if ruled(g, RULE_DYERS) && g.seeds % 3 == 0 {
+        // Dyers' year: one drop in three splits into three colours.
+        for k in 0..3u32 {
+            let a = 2.094 * k.to_f32() + g.seeds.to_f32()
+            let v = if k == 0 { ink } else { other_ink(mut g, ink) }
+            let _ = land(mut g, mut bath, v, x + 0.055 * std.f32.cos(a), y + 0.055 * std.f32.sin(a), r * 0.62, 0.04 * k.to_f32())
+        }
+    } else {
+        let at = land(mut g, mut bath, ink, x, y, r, 0.0)
+        if at < MARKS {
+            g.pouring = 1
+            g.pour_mark = at.to_u32()
+            g.pour_t = 0.0
+        }
+    }
+    if ruled(g, RULE_CHEQUER) {
+        // Chequer year: every drop carries its opposite at the heart.
+        let _ = land(mut g, mut bath, opposite_ink(g, ink), x, y, r * 0.55, 0.16)
+        g.craft.strata += 1
+    }
+    if has(g, S_VEIN) && g.seeds % 4 == 3 {
+        for k in 0..5u32 {
+            let a = rand(mut g) * 6.283
+            let _ = land(mut g, mut bath, 0, fclamp(x + 0.17 * std.f32.cos(a), 0.0, 1.5), fclamp(y + 0.17 * std.f32.sin(a), 0.0, 1.0), r * 0.36, 0.12 + 0.05 * k.to_f32())
+            g.craft.gall += 1
+        }
+    }
+    g.last_x = x
+    g.last_y = y
+    g.last_r = r
+}
+
+pub fn press(mut g: Game, mut bath: [Mark], x0: f32, y0: f32) {
+    if g.held == 1 || (g.mode != 0 && g.mode != 3) { return }
+    let x = fclamp(x0, 0.0, BATH_W)
+    let y = fclamp(y0, 0.0, BATH_H)
+    g.still = 0.0
+    stroke_done(mut g, mut bath)
+    remember(mut g)
+    g.pour_x = x
+    g.pour_y = y
+    let before = g.seeds
+    bead(mut g, mut bath, x, y)
+    let mirrored = (g.twin == 1 && has(g, TWIN_NIB)) || ruled(g, RULE_MIRROR)
+    if mirrored && std.f32.abs(x - BATH_W * 0.5) > 0.03 {
+        let pour = g.pouring
+        let mark = g.pour_mark
+        g.seeds = before
+        bead(mut g, mut bath, BATH_W - x, y)
+        g.last_x = x
+        g.pouring = pour
+        g.pour_mark = mark
+    }
+    g.last_x = x
+    g.last_y = y
+    if g.pouring == 0 {
+        g.pouring = 2
+        g.pour_t = 0.0
+    }
+    if g.rotate == 1 { turn_pot(mut g) }
+}
+
+// Holding keeps the ink coming.
+pub fn pour(mut g: Game, dt: f32) {
+    if g.pouring == 0 { return }
+    let before = g.pour_t
+    g.pour_t += dt
+    if g.pouring != 1 || g.pour_t < 0.28 { return }
+    if before < 0.28 { g.craft.pours += 1 }
+    let most = drop_size(g) * (if has(g, S_POUR) { 3.4 } else { 1.8 })
+    for i in 0..MOTIONS {
+        let v = g.motions[i]
+        if v.kind == GROW_DROP && v.mark == g.pour_mark && v.to < most {
+            v.to = std.f32.min(most, v.to + dt * 0.1 * g.rig.pour * (if has(g, S_POUR) { 1.6 } else { 1.0 }))
+            v.t = std.f32.min(v.t, 0.72)
+            g.motions[i] = v
+            g.last_r = v.to
+        }
+    }
+}
+
+// ---- Strokes
+
+pub fn drag_to(mut g: Game, mut bath: [Mark], x: f32, y: f32) {
+    if g.held == 1 || (g.mode != 0 && g.mode != 3) { return }
+    g.still = 0.0
+    if g.pouring > 0 {
+        let dx = x - g.pour_x
+        let dy = y - g.pour_y
+        if dx * dx + dy * dy < 0.0005 { return }
+        // It was never a drop. Take it back, and start combing from there.
+        if g.pour_t < 0.22 { let _ = take_back(mut g) }
+        g.pouring = 0
+        remember(mut g)
+        stroke_begin(mut g, g.pour_x, g.pour_y)
+        g.stroke_from_x = g.pour_x
+        g.stroke_from_y = g.pour_y
+    }
+    if g.stroking == 0 { return }
+    if g.drag_tool == DRAG_EDDY {
+        stir(mut g, mut bath, x, y)
+        return
+    }
+    if has(g, P_EDGE) && is_comb(g.drag_tool) {
+        let dx = x - g.sx
+        let dy = y - g.sy
+        if dx * dx + dy * dy > 0.006 {
+            let ox = g.sx
+            let oy = g.sy
+            g.stroking = 0
+            comb_through(mut g, mut bath, ox, oy, dx, dy)
+        }
+        return
+    }
+    stroke_move(mut g, mut bath, x, y)
+}
+
+// The eddy stick: the bath winds up around wherever the stick went in.
+fn stir(mut g: Game, mut bath: [Mark], x: f32, y: f32) {
+    let dx = x - g.lx
+    let dy = y - g.ly
+    let step = std.f32.sqrt(dx * dx + dy * dy)
+    if step < 0.002 { return }
+    if g.stroke_mark.to_u64() >= MARKS {
+        let at = add(mut g, mut bath, Mark { kind: MARK_SWIRL, x: g.sx, y: g.sy, a: 0.0001, b: 0.19 })
+        if at >= MARKS { return }
+        g.stroke_mark = at.to_u32()
+        g.strokes += 1
+        g.craft.whirls += 1
+        note(mut g, EVENT_WHIRL, 0.0, g.sx, g.sy, 0.0)
+        g.stroke_from_x = if dx >= 0.0 { -1.0 } else { 1.0 }
+    }
+    let i = g.stroke_mark.to_u64()
+    let far = std.f32.sqrt((x - g.sx) * (x - g.sx) + (y - g.sy) * (y - g.sy))
+    let m = bath[i]
+    m.a = fclamp(m.a + g.stroke_from_x * step * 7.5, -5.0, 5.0)
+    bath[i] = m
+    g.touched += 1
+    g.lx = x
+    g.ly = y
+    if far > 0.3 {
+        g.sx = x
+        g.sy = y
+        g.stroke_mark = MARKS.to_u32()
+    }
+}
+
+// A whole stroke is finished: count it, learn it, and let it have its echo.
+pub fn finished(mut g: Game, mut bath: [Mark], tool: u32, x: f32, y: f32, dx: f32, dy: f32, length: f32) {
+    if tool == DRAG_EDDY { return }
+    let n = std.f32.sqrt(dx * dx + dy * dy)
+    if n < 0.0001 { return }
+    if tool == DRAG_COMB { g.craft.combs += 1 }
+    if tool == DRAG_RAKE { g.craft.rakes += 1 }
+    if tool == DRAG_FINE { g.craft.fines += 1 }
+    if tool == DRAG_STYLUS { g.craft.hairs += 1 }
+    if turning(g) { g.craft.turned += 1 }
+    note(mut g, EVENT_STROKE, tool.to_f32(), x, y, length.to_f64())
+    if !is_comb(tool) || length < 0.3 { return }
+    let way: u32 = if std.f32.abs(dx) >= std.f32.abs(dy) { 1 } else { 2 }
+    if g.craft.way != 0 && g.craft.way != way { g.craft.crossed += 1 }
+    g.craft.way = way
+    if has(g, GANTRY) {
+        let k = if has(g, GANTRY_MEMORY) { g.memory_next % 3 } else { 0u32 }
+        g.memory[k.to_u64()] = Stroke { used: 1, tool: tool, x: x + dx * 0.5, y: y + dy * 0.5, dx: dx / n, dy: dy / n }
+        g.memory_next = k + 1
+    }
+    let c = comb_for(g, tool)
+    if has(g, P_ECHO) && room(g) > 30 {
+        let off = c.spacing * 0.5
+        let _ = sweep(mut g, mut bath, c, x + dx * 0.5 - dy / n * off, y + dy * 0.5 + dx / n * off, -dx, -dy, 0.9)
+    }
+    if has(g, SEA_WAVE) && length > 0.55 {
+        let _ = wave(mut g, mut bath, dx / n, dy / n, 0.012, 21.0, 0.9)
+        g.craft.waves += 1
+    }
+    if has(g, P_BOUQUET) && g.craft.crossed > 0 && g.craft.crossed % 4 == 0 {
+        let _ = wave(mut g, mut bath, dx / n, dy / n, 0.034, 33.0, 1.1)
+        g.craft.waves += 1
+    }
+}
+
+pub fn stroke_done(mut g: Game, mut bath: [Mark]) {
+    if g.stroking == 0 { return }
+    g.stroking = 0
+    if g.drag_tool == DRAG_EDDY { return }
+    let dx = g.lx - g.stroke_from_x
+    let dy = g.ly - g.stroke_from_y
+    let n = std.f32.sqrt(dx * dx + dy * dy)
+    if n < 0.02 { return }
+    finished(mut g, mut bath, g.drag_tool, g.stroke_from_x, g.stroke_from_y, dx, dy, n)
+}
+
+// One full pass from edge to edge.
+pub fn comb_through(mut g: Game, mut bath: [Mark], x: f32, y: f32, dx: f32, dy: f32) {
+    let c = g.comb
+    let tool = g.drag_tool
+    let at = sweep(mut g, mut bath, c, x, y, dx, dy, 0.8)
+    if at >= MARKS {
+        note(mut g, EVENT_FULL, 0.0, x, y, 0.0)
+        return
+    }
+    let m = bath[at]
+    let across = if std.f32.abs(m.a) >= std.f32.abs(m.b) { 1.4 } else { 0.95 }
+    finished(mut g, mut bath, tool, fclamp(x - m.a * across * 0.5, 0.0, 1.5), fclamp(y - m.b * across * 0.5, 0.0, 1.0), m.a * across, m.b * across, across)
+}
+
+// The single-button stroke, for anyone who would rather not drag.
+pub fn one_button(mut g: Game, mut bath: [Mark], x: f32, y: f32, dx: f32, dy: f32) {
+    if g.held == 1 || (g.mode != 0 && g.mode != 3) { return }
+    g.still = 0.0
+    stroke_done(mut g, mut bath)
+    remember(mut g)
+    if g.drag_tool == DRAG_EDDY {
+        let turn: f32 = if dx < 0.0 || dy < 0.0 { 2.4 } else { -2.4 }
+        let _ = whirl(mut g, mut bath, x, y, turn, 0.2, 0.9)
+        g.strokes += 1
+        g.craft.whirls += 1
+        note(mut g, EVENT_WHIRL, 0.0, x, y, 0.0)
+        return
+    }
+    comb_through(mut g, mut bath, x, y, dx, dy)
+}

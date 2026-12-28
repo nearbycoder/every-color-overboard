@@ -1,0 +1,163 @@
+namespace sim
+
+// Reading a print. Six honest measurements of what is on the paper, each from
+// 0 to 1. None of them is a mark out of ten: a print is only ever *more* of
+// something, and somebody in the city wants exactly that.
+
+pub const Q_COLOUR: u64 = 0
+pub const Q_CONTRAST: u64 = 1
+pub const Q_FINE: u64 = 2
+pub const Q_SYMMETRY: u64 = 3
+pub const Q_SWIRL: u64 = 4
+pub const Q_SPACE: u64 = 5
+pub const QUALITIES: u64 = 6
+
+pub const NX: u64 = 45
+pub const NY: u64 = 30
+pub const CELLS: u64 = 1350
+
+// Where a point of the finished print was when its ink first touched the water,
+// and which drop it belongs to. Two neighbours in one drop tell us how the
+// surface has turned between then and now.
+@repr(C) @derive(Copy)
+pub struct Origin {
+    ink: u32 = 0
+    mark: u32 = 0
+    x: f32 = 0.0
+    y: f32 = 0.0
+}
+
+pub fn trace(marks: [Mark], count: u64, x: f32, y: f32) -> Origin {
+    let start = Spot2 { x: x, y: y }
+    let p = start
+    let sunk = Origin {}
+    let n = count
+    for i in 0..count {
+        let m = marks[i]
+        if m.kind == MARK_DIP && !stencil(m, start) {
+            n = i
+            break
+        }
+    }
+    while n > 0 {
+        n -= 1
+        let m = marks[n]
+        if m.kind == MARK_DROP {
+            let dx = p.x - m.x
+            let dy = p.y - m.y
+            let far = dx * dx + dy * dy
+            let r = rim(m, dx, dy)
+            let inside = far < r * r
+            if m.f > 0.5 {
+                if inside && sunk.ink == 0 { sunk = Origin { ink: m.ink.to_u32(), mark: n.to_u32() + 1, x: p.x, y: p.y } }
+            } else if inside {
+                if (m.e > 0.0 && far > r * r * m.e * m.e) || m.ink < 0.5 { return sunk }
+                return Origin { ink: m.ink.to_u32(), mark: n.to_u32() + 1, x: p.x, y: p.y }
+            } else {
+                let k = std.f32.sqrt(1.0 - r * r / far)
+                p = Spot2 { x: m.x + dx * k, y: m.y + dy * k }
+            }
+        } else if m.kind == MARK_DIP {
+            if sunk.ink > 0 { return sunk }
+            let u = start.x - BATH_W * 0.5
+            let v = start.y - BATH_H * 0.5
+            p = Spot2 { x: BATH_W * 0.5 + u * m.a - v * m.b + m.c, y: BATH_H * 0.5 + u * m.b + v * m.a + m.d }
+        } else {
+            p = unbend(m, p)
+        }
+    }
+    sunk
+}
+
+pub fn unit(v: f32) -> f32 { fclamp(v, 0.0, 1.0) }
+
+// Look at one row of the print. The live bath is read a few rows a frame, so
+// that a full look never costs anyone a frame.
+pub fn read_row(marks: [Mark], count: u64, mut cell: [Origin], j: u64) {
+    for i in 0..NX { cell[j * NX + i] = trace(marks, count, (i.to_f32() + 0.5) / 30.0, (j.to_f32() + 0.5) / 30.0) }
+}
+
+pub fn measure(marks: [Mark], count: u64) -> [f32; 6] {
+    if count == 0 { return [0.0; 6] }
+    let cell: [Origin; 1350] = [Origin {}; 1350]
+    for j in 0..NY { read_row(marks, count, mut cell, j) }
+    weigh(cell, count)
+}
+
+pub fn weigh(cell: [Origin], count: u64) -> [f32; 6] {
+    let q: [f32; 6] = [0.0; 6]
+    let share: [f32; 19] = [0.0; 19]
+    let light: f32 = 0.0
+    let light2: f32 = 0.0
+    let total: f32 = CELLS.to_f32()
+    for i in 0..CELLS {
+        let o = cell[i]
+        share[o.ink.to_u64()] += 1.0 / total
+        let l = std.f32.sqrt(ink_light(o.ink.to_u64()))
+        light += l / total
+        light2 += l * l / total
+    }
+    let bare = share[0]
+    if bare > 0.995 { return q }
+    // Colours: the effective number of inks, so a speck does not count as one.
+    let mixed: f32 = 0.0
+    let same = bare * bare
+    for k in 1..19u64 {
+        let s = share[k] / (1.0 - bare)
+        if s > 0.0005 { mixed -= s * std.f64.ln(s.to_f64()).to_f32() }
+        same += share[k] * share[k]
+    }
+    q[Q_COLOUR] = unit((std.f32.exp(mixed) - 1.0) / 4.2)
+    q[Q_CONTRAST] = unit(std.f32.sqrt(std.f32.max(light2 - light * light, 0.0)) * 3.1)
+    // Fineness: how often the ink changes between one point and the next.
+    let edges: f32 = 0.0
+    let turn: [f32; 54] = [0.0; 54]
+    let seen: [f32; 54] = [0.0; 54]
+    let flip_x: f32 = 0.0
+    let flip_y: f32 = 0.0
+    let spun: f32 = 0.0
+    let judged: f32 = 0.0
+    for j in 0..NY {
+        for i in 0..NX {
+            let o = cell[j * NX + i]
+            if i + 1 < NX && cell[j * NX + i + 1].ink != o.ink { edges += 1.0 }
+            if j + 1 < NY && cell[(j + 1) * NX + i].ink != o.ink { edges += 1.0 }
+            let a = cell[j * NX + NX - 1 - i].ink
+            let b = cell[(NY - 1 - j) * NX + i].ink
+            let c = cell[(NY - 1 - j) * NX + NX - 1 - i].ink
+            if o.ink > 0 || a > 0 || b > 0 {
+                judged += 1.0
+                if a == o.ink { flip_x += 1.0 }
+                if b == o.ink { flip_y += 1.0 }
+                if c == o.ink { spun += 1.0 }
+            }
+            if i + 1 < NX && j + 1 < NY && o.mark > 0 {
+                let r = cell[j * NX + i + 1]
+                let u = cell[(j + 1) * NX + i]
+                if r.mark == o.mark && u.mark == o.mark {
+                    let w = (j / 5) * 9 + i / 5
+                    // The turning part of the local map. Shear from a comb cancels
+                    // across a tine; a true eddy does not.
+                    turn[w] += std.f32.atan2((r.y - o.y) - (u.x - o.x), (r.x - o.x) + (u.y - o.y))
+                    seen[w] += 1.0
+                }
+            }
+        }
+    }
+    q[Q_FINE] = unit(edges / 2625.0 * 1.55)
+    let best = std.f32.max(flip_x, std.f32.max(flip_y, spun)) / std.f32.max(judged, 1.0)
+    q[Q_SYMMETRY] = unit((best - same) / (1.02 - same) * 1.25)
+    let swirl: f32 = 0.0
+    for w in 0..54u64 { if seen[w] > 2.0 { swirl += std.f32.abs(turn[w] / seen[w]) } }
+    q[Q_SWIRL] = unit(swirl / 54.0 * 1.9)
+    // Empty space only means something when there is something beside it.
+    q[Q_SPACE] = unit(bare * 1.15) * unit((1.0 - bare) * 7.0) * unit(count.to_f32() / 5.0)
+    q
+}
+
+// The quality this print has most of.
+pub fn strongest(q: [f32; 6]) -> u64 {
+    let best: u64 = 0
+    for i in 1..QUALITIES { if q[i] > q[best] { best = i } }
+    best
+}

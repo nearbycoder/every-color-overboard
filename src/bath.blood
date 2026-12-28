@@ -1,0 +1,304 @@
+namespace sim
+
+// The live bath: what hands, drippers, gantries and moving water do to the
+// list of marks. Everything ends in `add`, so machines obey the same rules.
+
+pub const MARKS: u64 = 480
+pub const MOTIONS: u64 = 48
+
+// Values that are still changing: a drop that is spreading, a comb travelling.
+pub const GROW_DROP: u32 = 1
+pub const GROW_SWEEP: u32 = 2
+pub const GROW_CREEP: u32 = 3
+pub const GROW_SWIRL: u32 = 4
+pub const GROW_WAVE: u32 = 5
+
+@repr(C) @derive(Copy)
+pub struct Motion {
+    kind: u32 = 0
+    mark: u32 = 0
+    t: f32 = 0.0
+    span: f32 = 1.0
+    from: f32 = 0.0
+    to: f32 = 0.0
+    pull: f32 = 0.0
+    spare: f32 = 0.0
+}
+
+// What a comb stroke feels like. Filled in from the tools that Neris owns.
+@repr(C) @derive(Copy)
+pub struct Comb {
+    tines: f32 = 1.0
+    spacing: f32 = 0.1
+    reach: f32 = 0.03
+    pull: f32 = 0.16
+    weave: f32 = 0.0
+}
+
+pub fn motion_free(g: Game) -> u64 {
+    for i in 0..MOTIONS { if g.motions[i].kind == 0 { return i } }
+    MOTIONS
+}
+
+// The first mark that may still change. Everything before it can be baked.
+pub fn settled(g: Game) -> u64 {
+    let n = g.count.to_u64()
+    for i in 0..MOTIONS {
+        let m = g.motions[i]
+        if m.kind != 0 && m.mark.to_u64() < n { n = m.mark.to_u64() }
+    }
+    if g.stroking == 1 && g.stroke_mark.to_u64() < n { n = g.stroke_mark.to_u64() }
+    if g.eddy > 0 && g.eddy.to_u64() - 1 < n { n = g.eddy.to_u64() - 1 }
+    if g.pouring == 1 && g.pour_mark.to_u64() < n { n = g.pour_mark.to_u64() }
+    n
+}
+
+pub fn room(g: Game) -> u64 { MARKS - g.count.to_u64() }
+
+// Every mark in the game goes through here. Moving water is one mark whose turn
+// keeps growing. When something lands on it, that turn is over and a new one
+// starts on top, which keeps the order of events exact.
+pub fn add(mut g: Game, mut bath: [Mark], m: Mark) -> u64 {
+    if g.count.to_u64() + 1 >= MARKS { return MARKS }
+    let at = g.count.to_u64()
+    bath[at] = m
+    g.count += 1
+    g.touched += 1
+    g.eddy = 0
+    g.eddies = 0
+    g.eddy_in = 0.7
+    at
+}
+
+// Set a mark moving. If too much is moving already, it simply arrives.
+pub fn animate(mut g: Game, mut bath: [Mark], m: Motion) {
+    let i = motion_free(g)
+    if i < MOTIONS {
+        g.motions[i] = m
+        return
+    }
+    let at = m.mark.to_u64()
+    if m.kind == GROW_SWEEP {
+        bath[at].c = m.to
+        bath[at].d = std.f32.min(m.pull, m.to * 0.62)
+    } else if m.kind == GROW_WAVE {
+        bath[at].c = m.to
+    } else {
+        bath[at].a = m.to
+    }
+}
+
+pub fn drop_ink(mut g: Game, mut bath: [Mark], ink: u64, x: f32, y: f32, r: f32, span: f32) -> u64 {
+    let wob = rand(mut g)
+    let turn = rand(mut g) * 6.283
+    let k = ink_nature(ink)
+    let m = Mark {
+        kind: MARK_DROP, ink: ink.to_f32(), x: x, y: y, a: 0.0005,
+        b: 0.008 + 0.014 * wob, c: std.f32.floor(3.0 + 4.0 * rand(mut g)), d: turn
+    }
+    if k == NATURE_SHY { m.e = 0.8 }
+    if k == NATURE_SINK { m.f = 1.0 }
+    if k == NATURE_PETAL {
+        m.b = 0.24
+        m.c = 6.0
+    }
+    let at = add(mut g, mut bath, m)
+    if at >= MARKS { return at }
+    animate(mut g, mut bath, Motion { kind: GROW_DROP, mark: at.to_u32(), span: span, from: 0.0, to: r })
+    g.drops += 1
+    at
+}
+
+// A quick puff, then a slowing spread, because the same ink has to cover a
+// growing ring of water.
+pub fn bloom(t: f32) -> f32 {
+    let v = 1.0 - std.f32.exp(-4.6 * t)
+    std.f32.sqrt(v / 0.98995)
+}
+
+pub fn comb_mark(c: Comb, x: f32, y: f32, dx: f32, dy: f32, length: f32) -> Mark {
+    Mark {
+        kind: MARK_COMB, x: x, y: y, a: dx, b: dy, c: length,
+        d: std.f32.min(c.pull, length * 0.62), e: c.spacing, f: c.tines, g: c.reach
+    }
+}
+
+// Straight lines are easy: a stroke near an axis or a diagonal settles onto it.
+pub fn snapped(x: f32, y: f32, assist: bool) -> Spot2 {
+    let n = std.f32.sqrt(x * x + y * y)
+    if n < 0.00001 { return Spot2 { x: 1.0, y: 0.0 } }
+    let a = std.f32.atan2(y, x)
+    let q = std.f32.floor(a / 0.7853982 + 0.5) * 0.7853982
+    let reach: f32 = if assist { 0.17 } else { 0.05 }
+    if std.f32.abs(a - q) < reach { return Spot2 { x: std.f32.cos(q), y: std.f32.sin(q) } }
+    Spot2 { x: x / n, y: y / n }
+}
+
+pub fn stroke_begin(mut g: Game, x: f32, y: f32) {
+    g.stroking = 1
+    g.stroke_mark = MARKS.to_u32()
+    g.sx = x
+    g.sy = y
+    g.lx = x
+    g.ly = y
+}
+
+// A freehand stroke is a chain of straight pulls. Each keeps growing while the
+// hand goes the same way, and a new one starts from the same place on a turn.
+pub fn stroke_move(mut g: Game, mut bath: [Mark], x: f32, y: f32) {
+    if g.stroking == 0 { return }
+    let c = g.comb
+    let dx = x - g.sx
+    let dy = y - g.sy
+    let far = std.f32.sqrt(dx * dx + dy * dy)
+    if g.stroke_mark.to_u64() >= MARKS {
+        if far < 0.02 { return }
+        let u = snapped(dx, dy, g.assist == 1)
+        let at = add(mut g, mut bath, comb_mark(c, g.sx, g.sy, u.x, u.y, far))
+        if at >= MARKS {
+            g.stroking = 0
+            return
+        }
+        g.stroke_mark = at.to_u32()
+        g.strokes += 1
+    } else {
+        let i = g.stroke_mark.to_u64()
+        let m = bath[i]
+        let along = dx * m.a + dy * m.b
+        let off = std.f32.abs(dy * m.a - dx * m.b)
+        if along > m.c {
+            m.c = along
+            m.d = std.f32.max(m.d, std.f32.min(c.pull, along * 0.62))
+            bath[i] = m
+            g.touched += 1
+        }
+        let turned = off > 0.02 + 0.2 * std.f32.max(along, 0.0)
+        let back = along < m.c - 0.05
+        if turned || back {
+            // Carry on from where the last pull ended.
+            g.sx = m.x + m.a * m.c
+            g.sy = m.y + m.b * m.c
+            g.stroke_mark = MARKS.to_u32()
+        }
+    }
+    g.lx = x
+    g.ly = y
+}
+
+pub fn stroke_end(mut g: Game) {
+    g.stroking = 0
+}
+
+// One button, one perfect stroke: edge to edge through the cursor.
+pub fn sweep(mut g: Game, mut bath: [Mark], c: Comb, x: f32, y: f32, dx: f32, dy: f32, span: f32) -> u64 {
+    let u = snapped(dx, dy, true)
+    // Distance back to the edge of the bath, plus the length of the bite.
+    let tx: f32 = if u.x > 0.001 { x / u.x } else if u.x < -0.001 { (x - BATH_W) / u.x } else { 9.0 }
+    let ty: f32 = if u.y > 0.001 { y / u.y } else if u.y < -0.001 { (y - BATH_H) / u.y } else { 9.0 }
+    let back = std.f32.min(tx, ty) + 1.7 * c.pull
+    let ox: f32 = if u.x > 0.001 { (BATH_W - x) / u.x } else if u.x < -0.001 { -x / u.x } else { 9.0 }
+    let oy: f32 = if u.y > 0.001 { (BATH_H - y) / u.y } else if u.y < -0.001 { -y / u.y } else { 9.0 }
+    let ahead = std.f32.min(ox, oy) + 0.1
+    let m = comb_mark(c, x - u.x * back, y - u.y * back, u.x, u.y, 0.01)
+    m.d = 0.005
+    let at = add(mut g, mut bath, m)
+    if at < MARKS {
+        g.strokes += 1
+        animate(mut g, mut bath, Motion { kind: GROW_SWEEP, mark: at.to_u32(), span: span, from: 0.01, to: back + ahead, pull: c.pull })
+    }
+    at
+}
+
+pub fn whirl(mut g: Game, mut bath: [Mark], x: f32, y: f32, turn: f32, radius: f32, span: f32) -> u64 {
+    let at = add(mut g, mut bath, Mark { kind: MARK_SWIRL, x: x, y: y, a: 0.0001, b: radius })
+    if at < MARKS { animate(mut g, mut bath, Motion { kind: GROW_SWIRL, mark: at.to_u32(), span: span, to: turn }) }
+    at
+}
+
+// Advance every value that is still moving.
+pub fn flow(mut g: Game, mut bath: [Mark], dt: f32) {
+    for i in 0..MOTIONS {
+        let v = g.motions[i]
+        if v.kind == 0 { continue }
+        let at = v.mark.to_u64()
+        if at >= g.count.to_u64() {
+            g.motions[i] = Motion {}
+            continue
+        }
+        v.t += dt / v.span
+        if v.t <= 0.0 {
+            // Waiting its turn.
+            g.motions[i] = v
+            continue
+        }
+        let done = v.t >= 1.0
+        if done { v.t = 1.0 }
+        let m = bath[at]
+        if v.kind == GROW_DROP { m.a = v.from + (v.to - v.from) * bloom(v.t) }
+        if v.kind == GROW_CREEP { m.a = v.from + (v.to - v.from) * v.t }
+        if v.kind == GROW_SWIRL { m.a = v.to * ease(0.0, 1.0, v.t) }
+        if v.kind == GROW_WAVE { m.c = v.to * ease(0.0, 1.0, v.t) }
+        if v.kind == GROW_SWEEP {
+            let k = v.t * v.t * (3.0 - 2.0 * v.t)
+            m.c = v.from + (v.to - v.from) * k
+            m.d = std.f32.min(v.pull, m.c * 0.62)
+        }
+        bath[at] = m
+        g.touched += 1
+        if done {
+            if v.kind == GROW_DROP && ink_nature(m.ink.to_u64()) == NATURE_CREEP {
+                // This one never quite stops. It walks for a while on its own.
+                g.motions[i] = Motion { kind: GROW_CREEP, mark: v.mark, span: 9.0, from: m.a, to: m.a * 1.75 }
+            } else {
+                g.motions[i] = Motion {}
+            }
+        } else {
+            g.motions[i] = v
+        }
+    }
+}
+
+// Finish every motion now, so that lifting the paper never loses a mark.
+pub fn settle(mut g: Game, mut bath: [Mark]) {
+    stroke_end(mut g)
+    g.pouring = 0
+    for i in 0..MOTIONS {
+        let v = g.motions[i]
+        if v.kind == GROW_CREEP { g.motions[i] = Motion {} }
+        if v.kind != 0 && v.kind != GROW_CREEP {
+            v.t = 1.0
+            g.motions[i] = v
+        }
+    }
+    flow(mut g, mut bath, 0.0001)
+    for i in 0..MOTIONS { g.motions[i] = Motion {} }
+}
+
+pub fn wave(mut g: Game, mut bath: [Mark], dx: f32, dy: f32, height: f32, waves: f32, span: f32) -> u64 {
+    let phase = rand(mut g) * 6.283
+    let at = add(mut g, mut bath, Mark { kind: MARK_WAVE, a: dx, b: dy, c: 0.00001, d: waves, e: phase })
+    if at < MARKS { animate(mut g, mut bath, Motion { kind: GROW_WAVE, mark: at.to_u32(), span: span, to: height }) }
+    at
+}
+
+pub fn drain(mut g: Game) {
+    g.count = 0
+    g.craft = Craft {}
+    g.sheet = 0
+    g.past_count = 0
+    g.eddies = 0
+    g.arm_drops = 0
+    g.last_r = 0.0
+    g.looked = 0
+    g.look_row = 0
+    g.bath_toss = 0.0
+    g.drops = 0
+    g.strokes = 0
+    g.pouring = 0
+    g.stroking = 0
+    g.eddy = 0
+    g.touched += 1
+    g.bath_id += 1
+    g.bath_best = 0.0
+    for i in 0..MOTIONS { g.motions[i] = Motion {} }
+}

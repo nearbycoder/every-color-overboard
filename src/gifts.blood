@@ -1,0 +1,95 @@
+namespace sim
+
+// What a neighbour does for the shop when a print goes up on their wall, and
+// which walls will only have a print made a particular way.
+
+// Pays on the nail | Half as much again, in hand.
+// Puts in a word | Your next print sells for 30% more.
+// Tells next door | The nearest bare wall takes a copy.
+// Busy corner | This wall earns two and a half times as much.
+// Lends a hand | Your next bath starts with four drops in it.
+// Brings the children | Coins thrown over the next bath triple.
+// Strikes up a tune | The whole canal pays double for ten seconds.
+// Knows a supplier | The next thing you buy costs a fifth less.
+pub const GIFTS: u64 = 8
+pub const GIFT_NAIL: u32 = 0
+pub const GIFT_WORD: u32 = 1
+pub const GIFT_NEXT: u32 = 2
+pub const GIFT_CORNER: u32 = 3
+pub const GIFT_HAND: u32 = 4
+pub const GIFT_CROWD: u32 = 5
+pub const GIFT_TUNE: u32 = 6
+pub const GIFT_SUPPLY: u32 = 7
+
+pub fn gift_of(id: u64) -> u32 {
+    let gift: [u32; 56] = [
+        0, 6, 1, 4, 5, 2, 7, 3, 5, 3,
+        7, 4, 1, 5, 6, 3, 0, 5, 7, 1, 2, 4, 3, 2,
+        0, 7, 6, 3, 1, 5, 2, 4, 7, 6, 1, 4, 5, 3, 0, 2, 6, 3,
+        4, 2, 5, 1, 3, 6, 7, 1, 0, 5, 4, 2, 7, 3
+    ]
+    gift[id]
+}
+
+// What a wall can hold out for. The number is the order they are met in.
+//
+// Combed | A comb drawn through it.
+// A Flower | A tulip or a carnation in it.
+// Stirred | A turn of the eddy stick in it.
+// Rings | Rings from the ring dipper in it.
+// Laid Folded | Lifted on the fold board.
+// Twice Dipped | One print floated over another.
+// Stencilled | A second bath through a stencil.
+// Drawn by Hand | A line from the stylus in it.
+pub const MANNERS: u64 = 8
+pub fn manner_of(id: u64) -> u32 {
+    if id == 7 { return 1 }
+    if id == 12 { return 2 }
+    if id == 14 { return 3 }
+    if id == 15 { return 4 }
+    if id == 27 { return 5 }
+    if id == 31 { return 6 }
+    if id == 45 { return 8 }
+    if id == 48 { return 7 }
+    0
+}
+
+pub fn made_so(c: Craft, manner: u32) -> bool {
+    if manner == 1 { return c.combs + c.rakes + c.fines > 0 }
+    if manner == 2 { return c.flowers > 0 }
+    if manner == 3 { return c.whirls > 0 }
+    if manner == 4 { return c.rings > 0 }
+    if manner == 5 { return c.folded > 0 }
+    if manner == 6 { return c.dips > 0 }
+    if manner == 7 { return c.masked > 0 }
+    if manner == 8 { return c.hairs > 0 }
+    true
+}
+
+// A bare wall that holds out for something the held print does not have.
+pub fn holds_out(g: Game, id: u64) -> bool {
+    if g.places[id].hung == 1 || manner_of(id) == 0 { return false }
+    g.held == 0 || !made_so(g.held_craft, manner_of(id))
+}
+
+// A print is up: the neighbour returns the favour. Coins and copies are dealt
+// with where the print is hung.
+pub fn give(mut g: Game, id: u64) {
+    let gift = gift_of(id)
+    g.word = if gift == GIFT_WORD { 1 } else { 0 }
+    g.crowd = if gift == GIFT_CROWD { 1 } else { 0 }
+    if gift == GIFT_HAND { g.lent = 1 }
+    if gift == GIFT_SUPPLY { g.supply = 1 }
+    if gift == GIFT_TUNE { g.song = std.f32.max(g.song, 10.0) }
+}
+
+// Someone has already been at the bath when Neris turns round.
+pub fn lend(mut g: Game, mut bath: [Mark]) {
+    if g.lent == 0 || g.count > 0 { return }
+    g.lent = 0
+    for k in 0..4u32 {
+        let n = k.to_f32() + (g.prints % 7).to_f32()
+        let ink = other_ink(mut g, 0)
+        let _ = land(mut g, mut bath, ink, 0.24 + 1.02 * fract(0.2 + n * 0.7548777), 0.22 + 0.56 * fract(0.6 + n * 0.5698403), 0.12, 0.15 * k.to_f32())
+    }
+}

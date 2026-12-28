@@ -1,0 +1,81 @@
+namespace sim
+
+fn shop_with(season: u32) -> Game {
+    let g = Game { season: season, seed: 5, coins: 1.0e18, pigment: 1000.0 }
+    equip(mut g)
+    g
+}
+
+test "an either/or upgrade is paid for once and swapped for nothing" {
+    let g = shop_with(4)
+    for id in COMB..STYLUS + 1 { g.own[id] = 1 }
+    assert buy(mut g, SEA_WAVE)
+    assert buy(mut g, THICK_SIZE)
+    // One kind of water at a time: the first was put away, not lost.
+    assert g.own[SEA_WAVE] == 0 && g.own[THICK_SIZE] == 1
+    assert learned(g, SEA_WAVE)
+    let coins = g.coins
+    assert swap(mut g, SEA_WAVE)
+    assert g.coins == coins
+    assert g.own[SEA_WAVE] == 1 && g.own[THICK_SIZE] == 0
+    assert !buy(mut g, THICK_SIZE)
+}
+
+test "no group ever holds more than it has room for" {
+    let g = shop_with(4)
+    for _round in 0..6u64 { for id in 0..UPGRADES { let _ = buy(mut g, id) } }
+    for k in 1..GROUPS + 1 {
+        assert in_use(g, k) == group_room(k)
+        for id in 0..UPGRADES { if group_of(id) == k { let _ = swap(mut g, id) } }
+        assert in_use(g, k) == group_room(k)
+    }
+}
+
+test "changing guild pays everything back" {
+    let g = shop_with(3)
+    assert join_guild(mut g, GUILD_PEACOCK)
+    let before = g.coins
+    for id in 74..82u64 { let _ = buy(mut g, id) }
+    assert g.coins < before
+    assert join_guild(mut g, GUILD_STONE)
+    assert std.f64.abs(g.coins - before) <= before * 0.0000001
+    for id in 74..82u64 { assert g.own[id] == 0 }
+}
+
+test "a neighbour's favour is used once" {
+    let g = shop_with(1)
+    let full = price(g, COMB)
+    g.supply = 1
+    assert price(g, COMB) < full
+    assert buy(mut g, COMB)
+    assert g.supply == 0
+}
+
+test "a wall that holds out takes only what it asked for" {
+    for id in 0..SPOTS {
+        let want = manner_of(id)
+        assert made_so(Craft { combs: 1, flowers: 1, whirls: 1, rings: 1, folded: 1, dips: 1, masked: 1, hairs: 1 }, want)
+        if want > 0 { assert !made_so(Craft { drops: 9 }, want) }
+        assert gift_of(id).to_u64() < GIFTS
+    }
+}
+
+test "the offers always leave a way on" {
+    // Whatever is asked for, at least one of the cards takes any print at all.
+    let g = shop_with(3)
+    for turn in 0..60u32 {
+        g.prints = turn
+        ask(mut g)
+        let open: u32 = 0
+        for i in 0..4u64 { if g.asks[i].to_u64() < SPOTS && !holds_out(g, g.asks[i].to_u64()) { open += 1 } }
+        assert open >= 1
+        let id = g.asks[0].to_u64()
+        if id < SPOTS { g.places[id].hung = 1 }
+    }
+}
+
+test "every pattern in the book can be told from the others" {
+    assert recognise(Craft {}) == 0
+    assert recognise(Craft { drops: 12 }) > 0
+    assert recognise(Craft { drops: 12 }) != recognise(Craft { drops: 12, combs: 3, crossed: 2 })
+}

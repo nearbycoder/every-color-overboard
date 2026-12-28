@@ -1,0 +1,308 @@
+namespace sim
+
+// The whole game in one flat record. It crosses to the browser by address, and
+// a save is a copy of it plus the marks of every print that is hanging.
+
+pub const SPOTS: u64 = 56
+pub const SHEETS: u64 = 65
+pub const SCRATCH: u64 = 64
+pub const GALLERY: u64 = 56
+pub const SHEET_HELD: u64 = 62
+pub const SHEET_WORN: u64 = 63
+pub const EVENTS: u64 = 64
+pub const PATTERNS: u64 = 16
+
+// What was done to this bath, for recognising patterns by technique.
+@repr(C) @derive(Copy)
+pub struct Craft {
+    drops: u32 = 0
+    beads: u32 = 0
+    rings: u32 = 0
+    flowers: u32 = 0
+    gall: u32 = 0
+    combs: u32 = 0
+    rakes: u32 = 0
+    fines: u32 = 0
+    hairs: u32 = 0
+    whirls: u32 = 0
+    crossed: u32 = 0
+    turned: u32 = 0
+    waves: u32 = 0
+    dips: u32 = 0
+    masked: u32 = 0
+    folded: u32 = 0
+    shy: u32 = 0
+    strata: u32 = 0
+    pours: u32 = 0
+    exotic: u32 = 0
+    boats: u32 = 0
+    // Direction of the last comb stroke, 1 across, 2 along.
+    way: u32 = 0
+}
+
+@repr(C) @derive(Copy)
+pub struct Sheet {
+    used: u32 = 0
+    count: u32 = 0
+    // 0 Neris, 1 Pim, 2 Sabela, 3 Tov, 4 the Paper Boy.
+    maker: u32 = 0
+    pattern: u32 = 0
+    flowers: u32 = 0
+    serial: u32 = 0
+    worth: f64 = 0.0
+    q: [f32; 6] = [0.0; 6]
+}
+
+@repr(C) @derive(Copy)
+pub struct Place {
+    hung: u32 = 0
+    // How many prints it has worn this season. Tastes change with each one.
+    worn: u32 = 0
+    since: f32 = 0.0
+    pay: f64 = 0.0
+    earns: f64 = 0.0
+}
+
+@repr(C) @derive(Copy)
+pub struct Event {
+    kind: u32 = 0
+    a: f32 = 0.0
+    x: f32 = 0.0
+    y: f32 = 0.0
+    v: f64 = 0.0
+}
+
+@repr(C) @derive(Copy)
+pub struct Stroke {
+    used: u32 = 0
+    tool: u32 = 0
+    x: f32 = 0.0
+    y: f32 = 0.0
+    dx: f32 = 0.0
+    dy: f32 = 0.0
+}
+
+// The bath as it was before a gesture, so that the gesture can be taken back.
+@repr(C) @derive(Copy)
+pub struct Past {
+    count: u32 = 0
+    drops: u32 = 0
+    strokes: u32 = 0
+    pot: u32 = 0
+    craft: Craft = Craft {}
+}
+
+// Everything the owned upgrades add up to. Rebuilt by `equip`.
+@repr(C) @derive(Copy)
+pub struct Rig {
+    worth: f64 = 1.0
+    foot: f64 = 1.0
+    toss: f64 = 1.0
+    wish: f64 = 1.0
+    weight: [f32; 6] = [1.0; 6]
+    kind: [f64; 6] = [1.0; 6]
+    drop: f32 = 1.0
+    pour: f32 = 1.0
+    pot_time: f32 = 0.0
+    arm_time: f32 = 0.0
+    helper: f32 = 1.0
+    asks: u32 = 3
+    sheets: u32 = 1
+    chain_time: f32 = 0.0
+    chain_most: u32 = 0
+    away: f64 = 7200.0
+}
+
+@repr(C)
+pub struct Game {
+    version: u32 = 1
+    seed: u32 = 1
+    clock: f64 = 0.0
+    coins: f64 = 0.0
+    pigment: f64 = 0.0
+    season_earned: f64 = 0.0
+    all_earned: f64 = 0.0
+    guild_paid: f64 = 0.0
+    bath_best: f64 = 0.0
+    bath_now: f64 = 0.0
+    bath_toss: f64 = 0.0
+    held_worth: f64 = 0.0
+    income: f64 = 0.0
+    // Progress.
+    season: u32 = 1
+    guild: u32 = 0
+    guest: u32 = 0
+    debt_paid: u32 = 0
+    won: u32 = 0
+    // 0 the shop, 1 the lagoon, 2 the end, 3 a commission.
+    mode: u32 = 0
+    told: [u32; 3] = [0; 3]
+    story_wait: f32 = 1.5
+    bought: u32 = 0
+    prints: u32 = 0
+    dressed: u32 = 0
+    rule: u32 = 0
+    rule_two: u32 = 0
+    book: u32 = 0
+    firsts: u32 = 0
+    city: u32 = 0
+    // The bath.
+    count: u32 = 0
+    touched: u32 = 0
+    bath_id: u32 = 1
+    drops: u32 = 0
+    strokes: u32 = 0
+    // Index + 1 of the first mark made by moving water, and how many there are.
+    eddy: u32 = 0
+    eddies: u32 = 0
+    eddy_in: f32 = 0.0
+    eddy_turn: u32 = 0
+    ink: u32 = 1
+    pot: u32 = 0
+    pots: [u32; 6] = [1, 2, 0, 0, 0, 0]
+    rotate: u32 = 1
+    assist: u32 = 1
+    twin: u32 = 0
+    fold: u32 = 0
+    tide: u32 = 0
+    stencil: u32 = 0
+    drag_tool: u32 = 0
+    drop_tool: u32 = 0
+    flower_turn: u32 = 0
+    ring_turn: u32 = 0
+    seeds: u32 = 0
+    veins: u32 = 0
+    pouring: u32 = 0
+    pour_mark: u32 = 0
+    pour_t: f32 = 0.0
+    pour_x: f32 = 0.0
+    pour_y: f32 = 0.0
+    last_x: f32 = -9.0
+    last_y: f32 = -9.0
+    last_r: f32 = 0.0
+    stroking: u32 = 0
+    stroke_mark: u32 = 0
+    sx: f32 = 0.0
+    sy: f32 = 0.0
+    lx: f32 = 0.0
+    ly: f32 = 0.0
+    stroke_from_x: f32 = 0.0
+    stroke_from_y: f32 = 0.0
+    // Seconds since hands touched the bath, and how far the onlookers have read.
+    still: f32 = 0.0
+    looked: u32 = 0
+    look_row: u32 = 0
+    look_marks: u32 = 0
+    look: [Origin; 1350] = [Origin {}; 1350]
+    // Holding a print.
+    held: u32 = 0
+    sheet: u32 = 0
+    chain: u32 = 0
+    chain_left: f32 = 0.0
+    song: f32 = 0.0
+    serial: u32 = 0
+    // Machines.
+    pot_in: [f32; 2] = [2.0; 2]
+    pot_step: u32 = 0
+    arm_in: f32 = 6.0
+    arm_step: u32 = 0
+    arm_drops: u32 = 0
+    squall_in: f32 = 15.0
+    memory: [Stroke; 3] = [Stroke {}; 3]
+    memory_next: u32 = 0
+    boy_in: f32 = 0.0
+    boy_off: u32 = 0
+    // 1 if he lifted the sheet in the air, so that he may hang it at once.
+    boy_has: u32 = 0
+    riff_kind: u32 = 0
+    apprentice: [f32; 3] = [0.0; 3]
+    // Commissions, after the story.
+    commission: u32 = 0
+    medals: [u32; 12] = [0; 12]
+    // The lagoon.
+    wells: [u32; 12] = [0; 12]
+    well_in: u32 = 0
+    woken: u32 = 0
+    lagoon_t: f32 = 0.0
+    boat_x: f32 = 0.75
+    boat_y: f32 = 0.12
+    boat_vx: f32 = 0.0
+    boat_vy: f32 = 0.0
+    ink_used: [f32; 19] = [0.0; 19]
+    comb: Comb = Comb {}
+    past: [Past; 8] = [Past {}; 8]
+    past_count: u32 = 0
+    craft: Craft = Craft {}
+    held_craft: Craft = Craft {}
+    rig: Rig = Rig {}
+    held_q: [f32; 6] = [0.0; 6]
+    now_q: [f32; 6] = [0.0; 6]
+    held_pattern: u32 = 0
+    own: [u32; 130] = [0; 130]
+    // For either/or upgrades: 0 if never paid for, else when it was last chosen.
+    known: [u32; 130] = [0; 130]
+    turn: u32 = 0
+    // Favours owed by the last neighbour.
+    word: u32 = 0
+    crowd: u32 = 0
+    lent: u32 = 0
+    supply: u32 = 0
+    // Prints hung since every wall was in colour. The city chips in for each.
+    eased: u32 = 0
+    // 1 + the set of inks chosen as a whole, or 0 once a pot was changed by hand.
+    palette: u32 = 1
+    asks: [u32; 4] = [0; 4]
+    motions: [Motion; 48] = [Motion {}; 48]
+    places: [Place; 56] = [Place {}; 56]
+    sheets: [Sheet; 65] = [Sheet {}; 65]
+    event_serial: u32 = 0
+    events: [Event; 64] = [Event {}; 64]
+}
+
+// Park and Miller's minimal generator. Small, and the same everywhere.
+pub fn rand(mut g: Game) -> f32 {
+    let n = g.seed.to_u64() * 48271 % 2147483647
+    g.seed = n.to_u32()
+    n.to_f32() / 2147483647.0
+}
+
+// Things the page should show or play. It reads forward from the last serial.
+pub const EVENT_DROP: u32 = 1
+pub const EVENT_STROKE: u32 = 2
+pub const EVENT_TOSS: u32 = 3
+pub const EVENT_LIFT: u32 = 4
+pub const EVENT_HUNG: u32 = 5
+pub const EVENT_BOUGHT: u32 = 6
+pub const EVENT_STORY: u32 = 7
+pub const EVENT_PATTERN: u32 = 8
+pub const EVENT_GUILD: u32 = 9
+pub const EVENT_CARNIVAL: u32 = 10
+pub const EVENT_POT: u32 = 11
+pub const EVENT_ARM: u32 = 12
+pub const EVENT_RIFF: u32 = 13
+pub const EVENT_FLOWER: u32 = 14
+pub const EVENT_BONUS: u32 = 15
+pub const EVENT_WELL: u32 = 16
+pub const EVENT_DISTRICT: u32 = 17
+pub const EVENT_GUST: u32 = 18
+pub const EVENT_DEBT: u32 = 19
+pub const EVENT_MEDAL: u32 = 20
+pub const EVENT_FULL: u32 = 21
+pub const EVENT_WHIRL: u32 = 22
+pub const EVENT_SEASON: u32 = 23
+pub const EVENT_END: u32 = 24
+pub const EVENT_PASS: u32 = 25
+pub const EVENT_SWAP: u32 = 26
+pub const EVENT_GIFT: u32 = 27
+
+pub fn note(mut g: Game, kind: u32, a: f32, x: f32, y: f32, v: f64) {
+    let i = g.event_serial.to_u64() % EVENTS
+    g.events[i] = Event { kind: kind, a: a, x: x, y: y, v: v }
+    g.event_serial += 1
+}
+
+pub fn earn(mut g: Game, sum: f64) {
+    g.coins += sum
+    g.season_earned += sum
+    g.all_earned += sum
+}

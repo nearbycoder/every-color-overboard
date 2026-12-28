@@ -1,0 +1,77 @@
+# Every Color Overboard
+
+**Paint the water. Dress the city.**
+
+[Play it](https://nearbycoder.github.io/every-color-overboard/play/) · [The site and the trailer](https://nearbycoder.github.io/every-color-overboard/) · [Buy me a coffee](https://buymeacoffee.com/nearbycoder)
+
+![The market canal, with every wall, awning and boat wearing a marbled print](docs/media/cover.jpg)
+
+Lacuna is a canal city that went white so slowly that people stopped mentioning it. Neris Vale has inherited her aunt's marbling shop, a tray of water, and a debt. You drop ink on the water, comb it, lay a sheet of paper down and lift it up, and whatever you made goes on somebody's wall. Then their coats, their boats and the bridge.
+
+It is an incremental game. The machines you buy repeat what your hands did, and the apprentices copy your prints until they start having ideas. On Carnival night it rains.
+
+It is free, runs in a browser with WebGL 2, and has no ads, accounts or tracking. An evening is enough to finish the story.
+
+## Playing
+
+| | Mouse or finger | Keyboard | Gamepad |
+|---|---|---|---|
+| Drop ink | Click or tap, hold to pour | Arrows, then Space | Left stick, then A |
+| Comb | Drag | X, or Shift with the arrows | X, or right trigger |
+| Lift the paper | The blue button | Enter | Y |
+| Undo | Undo | Z | B |
+| Shop | The shop button | B | View |
+
+There is no wrong print. Neighbours each like something different, pay you, and do you a favour. The menu has the full list of controls, text size, captions, contrast, calm motion, holds that toggle, and three separate volumes.
+
+## How it is made
+
+The simulation is [Blood](https://blood-lang.org) 0.0.24, compiled to a small WebAssembly file. It holds everything with a rule: the marbling, the economy, the machines, the seasons, the story and the validation of saves. JavaScript draws, listens, plays sound and stores the save. It never decides anything.
+
+- **The water.** A print is a list of marks, not a picture. To find the ink at a point, the game starts there and walks back through the marks, undoing each drop, comb and swirl. `src/marble.blood` does this for the rules and `docs/play/js/world/marble.glsl.js` does the same arithmetic for the screen, so a print stays sharp at any size. The drop formula is from Lu, Jaffer and others, *Mathematical Marbling* (2012).
+- **What a print is worth.** `src/measure.blood` reads six qualities off the water: colour, contrast, fineness, symmetry, swirl and empty space.
+- **The city.** Built in code from the same few surfaces in `docs/play/js/world/`. Every place that can wear a print has a slot in one texture array, and colour spreads across the geometry from where the print was hung. The canals use a planar reflection, and light off the water moves on the walls.
+- **The people.** Sculpted by `tools/sculpt/` from signed distance fields into small meshes with bones.
+
+```
+src/            the simulation, in Blood
+docs/           the site, and docs/play is the game
+tests/          rules, campaigns, saves, browsers
+studio/         sources for the trailer, screenshots and sound
+tools/          build, server, film camera, sculpting
+art/            concept art, which the game does not use
+```
+
+## Building
+
+You need Blood 0.0.24, Node 22 or later, and a clang and wasm-ld that can target WebAssembly. On macOS that is `brew install llvm lld`.
+
+```sh
+npm install
+npm run build          # docs/play/game.wasm, and the JS that describes its memory
+npm run serve          # prints the address
+```
+
+`npm run check` runs the Blood tests, checks and lints, then the rest:
+
+- `upgrades.test.mjs` buys all 130 upgrades on real rules and proves that each one changes something.
+- `campaign.test.mjs` plays the story to its end with four guild strategies, one that buys almost nothing, and one clumsy player.
+- `saves.test.mjs` damages saves in every way it can think of.
+- `letters.test.mjs` answers all twelve letters that arrive after the story, so none of them is impossible.
+- `pages.test.mjs` opens the game and site in Chromium, Firefox and WebKit, compares the drawn water with the sim, and runs axe. Run `npx playwright install` first.
+
+`node tests/hands.mjs mouse` (or `touch`, `keys`, `pad`) plays the whole story through a real browser with nothing but that input, on a fast clock. Start `npm run serve` first and pass the address.
+
+`node tools/trailer.mjs` films the trailer again from the game, one frame at a time, and mixes it. It needs ffmpeg.
+
+## Credits and licences
+
+Made by [nearbycoder](https://github.com/nearbycoder) with a lot of help from AI tools:
+
+- **Claude Code (Claude Opus 5.6)** wrote the code, the story, the 3D models, the shaders and the site.
+- **OpenAI ImageGen**, through Codex, made the concept art in `art/`. None of it appears in the game.
+- **OpenAI Sound**, through Codex, made the music, voices and recorded effects. The voices are synthetic and imitate nobody. The dulcimer is a string model written in JavaScript.
+
+The code is [MIT](LICENSE). Words, pictures, models, music and voices are [CC BY 4.0](LICENSE-MEDIA). [CREDITS.md](CREDITS.md) lists third-party work: three.js, Young Serif and Alegreya Sans.
+
+Marbling is a living craft. The patterns in the game's book are named after real ones from ebru and suminagashi, and the notes say where they come from. If the game makes you curious, take a class.

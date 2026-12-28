@@ -1,0 +1,97 @@
+namespace sim
+
+// How an ink behaves in the water.
+pub const NATURE_PLAIN: u32 = 0
+pub const NATURE_SHY: u32 = 1
+pub const NATURE_SINK: u32 = 2
+pub const NATURE_METAL: u32 = 3
+pub const NATURE_CREEP: u32 = 4
+pub const NATURE_TWIN: u32 = 5
+pub const NATURE_PETAL: u32 = 6
+pub const NATURE_OPAL: u32 = 7
+
+pub const INKS: u64 = 18
+
+@derive(Copy)
+pub struct Ink {
+    nature: u32
+    r: f32
+    g: f32
+    b: f32
+    note: u32
+}
+
+// Index 0 is bare water. Colours are linear light. Notes are semitones above D3
+// in a scale with no wrong neighbours, so any print is a tune.
+const INK: [Ink; 19] = [
+    Ink { nature: NATURE_PLAIN, r: 0.9, g: 0.87, b: 0.8, note: 0 },
+    Ink { nature: NATURE_PLAIN, r: 0.02, g: 0.042, b: 0.115, note: 0 },
+    Ink { nature: NATURE_PLAIN, r: 0.31, g: 0.052, b: 0.04, note: 7 },
+    Ink { nature: NATURE_PLAIN, r: 0.74, g: 0.4, b: 0.05, note: 12 },
+    Ink { nature: NATURE_PLAIN, r: 0.87, g: 0.78, b: 0.6, note: 15 },
+    Ink { nature: NATURE_PLAIN, r: 0.03, g: 0.17, b: 0.1, note: 5 },
+    Ink { nature: NATURE_PLAIN, r: 0.016, g: 0.014, b: 0.016, note: 3 },
+    Ink { nature: NATURE_PLAIN, r: 0.07, g: 0.35, b: 0.31, note: 10 },
+    Ink { nature: NATURE_PLAIN, r: 0.67, g: 0.1, b: 0.19, note: 17 },
+    Ink { nature: NATURE_PLAIN, r: 0.19, g: 0.33, b: 0.57, note: 19 },
+    Ink { nature: NATURE_PLAIN, r: 0.74, g: 0.2, b: 0.028, note: 14 },
+    Ink { nature: NATURE_PLAIN, r: 0.12, g: 0.02, b: 0.085, note: 8 },
+    Ink { nature: NATURE_SHY, r: 0.27, g: 0.18, b: 0.52, note: 22 },
+    Ink { nature: NATURE_SINK, r: 0.115, g: 0.22, b: 0.13, note: 2 },
+    Ink { nature: NATURE_METAL, r: 0.83, g: 0.52, b: 0.13, note: 24 },
+    Ink { nature: NATURE_METAL, r: 0.66, g: 0.71, b: 0.76, note: 27 },
+    Ink { nature: NATURE_CREEP, r: 0.26, g: 0.014, b: 0.024, note: 1 },
+    Ink { nature: NATURE_PETAL, r: 0.76, g: 0.33, b: 0.36, note: 20 },
+    Ink { nature: NATURE_OPAL, r: 0.35, g: 0.62, b: 0.6, note: 26 }
+]
+
+pub fn ink_nature(ink: u64) -> u32 { if ink > INKS { NATURE_PLAIN } else { INK[ink].nature } }
+pub fn ink_note(ink: u64) -> u32 { if ink > INKS { 0 } else { INK[ink].note } }
+
+pub fn ink_light(ink: u64) -> f32 {
+    let k = if ink > INKS { 0u64 } else { ink }
+    0.2126 * INK[k].r + 0.7152 * INK[k].g + 0.0722 * INK[k].b
+}
+
+pub fn ink_channel(ink: u64, channel: u32) -> f32 {
+    let k = if ink > INKS { 0u64 } else { ink }
+    if channel == 0 { INK[k].r } else if channel == 1 { INK[k].g } else { INK[k].b }
+}
+
+// Sets of inks that were chosen to live together. The first six that are owned
+// go into the pots, so every set works on the first day and improves.
+//
+// Ilaria's Shelf | Indigo, madder, straw and bone. What she always reached for.
+// Peacock | Greens and blues with gold eyes, for combs.
+// Stone | Soot, bone and one warm vein.
+// Garden | Pinks and leaves, on cream.
+// Tempest | Slate, silver and a bruise of purple.
+// Harbour Dusk | Everything the sky does at half past seven.
+pub const PALETTES: u64 = 6
+
+pub fn palette_ink(set: u64, i: u64) -> u64 {
+    let a: [u64; 10] = [1, 2, 3, 4, 7, 6, 5, 10, 9, 8]
+    let b: [u64; 10] = [1, 7, 5, 4, 14, 3, 9, 2, 6, 10]
+    let c: [u64; 10] = [6, 4, 2, 16, 15, 1, 3, 9, 7, 5]
+    let d: [u64; 10] = [8, 4, 5, 17, 3, 13, 2, 7, 1, 9]
+    let e: [u64; 10] = [1, 9, 15, 11, 4, 12, 6, 7, 2, 3]
+    let f: [u64; 10] = [10, 11, 8, 4, 2, 3, 1, 6, 9, 7]
+    if set == 0 { a[i] } else if set == 1 { b[i] } else if set == 2 { c[i] } else if set == 3 { d[i] } else if set == 4 { e[i] } else { f[i] }
+}
+
+pub fn choose_palette(mut g: Game, set: u32) -> bool {
+    if set < 1 || set.to_u64() > PALETTES { return false }
+    let n: u64 = 0
+    let pots: [u32; 6] = [0; 6]
+    for i in 0..10u64 {
+        let ink = palette_ink(set.to_u64() - 1, i)
+        if n < 6 && ink_owned(g, ink) {
+            pots[n] = ink.to_u32()
+            n += 1
+        }
+    }
+    g.pots = pots
+    g.pot = 0
+    g.palette = set
+    true
+}

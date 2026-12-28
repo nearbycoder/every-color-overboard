@@ -1,0 +1,341 @@
+namespace sim
+
+// A print's journey: appraised while it is still water, lifted, and hung.
+
+pub const RULE_NONE: u32 = 0
+pub const RULE_DYERS: u32 = 1
+pub const RULE_CHEQUER: u32 = 2
+pub const RULE_LACE: u32 = 3
+pub const RULE_MIRROR: u32 = 4
+pub const RULE_WINDS: u32 = 5
+pub const RULE_QUIET: u32 = 6
+
+pub fn ruled(g: Game, rule: u32) -> bool { g.rule == rule || g.rule_two == rule }
+
+pub fn set_weight(mut r: Rig, i: u64, k: f32) { r.weight[i] = r.weight[i] * k }
+
+// Add up everything Neris owns. Called whenever that changes.
+pub fn equip(mut g: Game) {
+    let r = Rig {}
+    r.worth = std.f64.pow(1.25, g.own[R_PAPER].to_f64())
+    if has(g, D_GROUND) { r.worth *= 1.5 }
+    if has(g, D_THREAD) { r.worth *= 1.0 + 0.05 * book_size(g).to_f64() }
+    if has(g, D_BOAT) { r.worth *= 2.0 }
+    if has(g, POSTCARDS) { r.worth *= 1.0 + 0.02 * g.dressed.to_f64() }
+    if has(g, G_CAP) {
+        let n: u32 = 0
+        for i in 0..SPOTS { if g.places[i].hung == 1 { n += g.sheets[i].flowers } }
+        r.worth *= 1.0 + 0.03 * std.f64.min(n.to_f64(), 100.0)
+    }
+    r.foot = std.f64.pow(1.25, g.own[R_HOOKS].to_f64())
+    if has(g, SIGN) { r.foot *= 1.4 }
+    if has(g, LANTERNS) { r.foot *= 1.6 }
+    if has(g, D_PAPER) { r.foot *= 1.5 }
+    r.toss = std.f64.pow(1.3, g.own[R_CROWD].to_f64())
+    if has(g, ONLOOKERS) { r.toss *= 2.0 }
+    if has(g, D_CROWD) { r.toss *= 3.0 }
+    r.wish = std.f64.pow(1.15, g.own[R_WISH].to_f64())
+    if has(g, SLATE) { r.wish *= 1.5 }
+    if has(g, D_SENSE) { r.wish *= 1.6 }
+    let much: f32 = 2.2
+    if has(g, DYERS) { set_weight(mut r, Q_COLOUR, much) }
+    if has(g, PRINTERS) { set_weight(mut r, Q_CONTRAST, much) }
+    if has(g, LACEMAKERS) { set_weight(mut r, Q_FINE, much) }
+    if has(g, MIRRORS) { set_weight(mut r, Q_SYMMETRY, much) }
+    if has(g, WEATHERVANE) { set_weight(mut r, Q_SWIRL, much) }
+    if has(g, QUIET) { set_weight(mut r, Q_SPACE, much) }
+    if has(g, P_PRICE) { set_weight(mut r, Q_FINE, 2.0) }
+    if has(g, S_WEIGHT) { set_weight(mut r, Q_CONTRAST, 2.0) }
+    if has(g, G_BEDS) { set_weight(mut r, Q_SYMMETRY, 2.0) }
+    if has(g, T_WATER) { set_weight(mut r, Q_SWIRL, 2.0) }
+    if ruled(g, RULE_DYERS) { set_weight(mut r, Q_COLOUR, 2.5) }
+    if ruled(g, RULE_CHEQUER) { set_weight(mut r, Q_CONTRAST, 2.5) }
+    if ruled(g, RULE_LACE) { set_weight(mut r, Q_FINE, 2.5) }
+    if ruled(g, RULE_MIRROR) { set_weight(mut r, Q_SYMMETRY, 2.5) }
+    if ruled(g, RULE_WINDS) { set_weight(mut r, Q_SWIRL, 2.5) }
+    if ruled(g, RULE_QUIET) { set_weight(mut r, Q_SPACE, 2.5) }
+    if has(g, D_RAINBOW) { set_weight(mut r, Q_COLOUR, 2.0) }
+    if has(g, UMBRELLAS) { r.kind[KIND_CLOTH.to_u64()] = 2.0 }
+    if has(g, BOATYARD) { r.kind[KIND_BOAT.to_u64()] = 2.5 }
+    if has(g, LADDER) {
+        r.kind[KIND_HOUSE.to_u64()] = 1.6
+        r.kind[KIND_GRAND.to_u64()] = 1.6
+    }
+    if has(g, PIGEONS) { r.kind[KIND_FOLK.to_u64()] = 3.0 }
+    if has(g, KETTLE) {
+        r.drop *= 1.35
+        r.pour *= 2.0
+    }
+    if has(g, S_LADLE) { r.drop *= 1.5 }
+    if ruled(g, RULE_LACE) { r.drop *= 0.8 }
+    let quick: f32 = std.f64.pow(1.15, g.own[R_POTS].to_f64()).to_f32() * (if has(g, D_HANDS) { 1.5 } else { 1.0 })
+    if has(g, DRIPPER) { r.pot_time = 4.6 / quick }
+    if has(g, GANTRY) { r.arm_time = (if has(g, P_ORCHESTRA) { 4.5 } else { 9.0 }) / quick }
+    r.helper = std.f64.pow(1.15, g.own[R_QUICK].to_f64()).to_f32() * (if has(g, D_KEYS) { 2.0 } else { 1.0 })
+    r.asks = if has(g, D_DOOR) { 4 } else { 3 }
+    r.sheets = if has(g, T_THIRD) { 3 } else if has(g, T_SECOND) { 2 } else { 1 }
+    if has(g, T_CHAIN) {
+        r.chain_time = if has(g, T_GLASS) { 60.0 } else { 30.0 }
+        r.chain_most = if has(g, T_GLASS) { 12 } else { 8 }
+    }
+    if has(g, NIGHT_LAMP) { r.away = 28800.0 }
+    g.rig = r
+    g.comb = comb_for(g, g.drag_tool)
+    ask(mut g)
+}
+
+// What the paper would fetch if it were lifted now, before anyone's wish.
+pub fn appraise(g: Game, q: [f32; 6], c: Craft, count: u64, pattern: u32) -> f64 {
+    let sum: f64 = 0.35
+    for i in 0..QUALITIES { sum += (q[i] * g.rig.weight[i]).to_f64() }
+    // A single drop is a start. By a dozen marks it is a print.
+    let effort = 0.3 + 0.7 * (1.0 - std.f64.exp(-(count.to_f64()) / (if has(g, S_LADLE) { 2.0 } else { 6.0 })))
+    let v = 6.0 * sum * effort * g.rig.worth
+    if has(g, MUSICIANS) { v *= 1.0 + 0.01 * std.f64.min(count.to_f64(), 200.0) }
+    if has(g, D_SALT) { v *= 1.0 + 0.08 * std.f64.min(c.exotic.to_f64(), 12.0) }
+    if has(g, PATTERN_BOOK) && pattern > 0 { v *= 1.5 }
+    if has(g, FIRST_EDITIONS) && pattern > 0 && (g.firsts >> (pattern - 1)) & 1 == 0 { v *= 3.0 }
+    if has(g, P_CROSS) { v *= 1.0 + 0.12 * std.f64.min(c.crossed.to_f64(), 8.0) }
+    if has(g, P_CAP) { v *= 1.0 + 2.0 * q[Q_FINE].to_f64() }
+    if has(g, S_STRATA) { v *= 1.0 + 0.18 * std.f64.min(c.strata.to_f64(), 8.0) }
+    if has(g, S_POUR) { v *= 1.0 + 0.1 * std.f64.min(c.pours.to_f64(), 5.0) }
+    if has(g, S_CAP) && count <= 16 && count > 0 { v *= 3.0 }
+    if has(g, T_CAP) { v *= std.f64.pow(1.6, g.sheet.to_f64()) }
+    if ruled(g, RULE_QUIET) && count <= 12 { v *= 2.0 }
+    if has(g, TEA) { v *= 1.25 }
+    if g.chain > 0 { v *= 1.0 + 0.15 * g.chain.to_f64() }
+    if g.word == 1 { v *= 1.3 }
+    v
+}
+
+// People watch. When the bath becomes more than it has been, they throw coins.
+pub fn onlookers(mut g: Game, bath: [Mark], dt: f32) {
+    if g.held == 1 { return }
+    if g.look_row == 0 {
+        if g.looked == g.touched { return }
+        g.looked = g.touched
+        g.look_marks = g.count
+    }
+    if g.count < g.look_marks || g.count == 0 {
+        g.look_row = 0
+        return
+    }
+    let rows = std.num.max(2, std.f32.floor(dt * 110.0 + 0.5).to_u64())
+    for _k in 0..rows {
+        if g.look_row.to_u64() >= NY { break }
+        read_row(bath, g.look_marks.to_u64(), mut g.look, g.look_row.to_u64())
+        g.look_row += 1
+    }
+    if g.look_row.to_u64() < NY { return }
+    g.look_row = 0
+    // A letter is judged as it will be sent, so the card beside it folds too.
+    if g.mode == 3 && g.fold == 1 && has(g, FOLD_BOARD) {
+        for j in 0..NY { for i in NX / 2 + 1..NX { g.look[j * NX + i] = g.look[j * NX + NX - 1 - i] } }
+    }
+    let q = weigh(g.look, g.look_marks.to_u64())
+    let v = appraise(g, q, g.craft, g.count.to_u64(), recognise(g.craft))
+    g.now_q = q
+    g.bath_now = v
+    if v > g.bath_best * 1.01 {
+        let far = place_value(g, open_until(g) - 1)
+        let toss = (v - g.bath_best) * 0.22 * g.rig.toss * std.f64.sqrt(far) * (if g.crowd == 1 { 3.0 } else { 1.0 })
+        g.bath_best = v
+        if g.mode == 0 && toss > 0.0 {
+            let whole = std.f64.max(1.0, toss.floor())
+            earn(mut g, whole)
+            g.bath_toss += whole
+            note(mut g, EVENT_TOSS, 0.0, g.last_x, g.last_y, whole)
+        }
+    }
+}
+
+pub fn copy_marks(from: [Mark], from_at: u64, mut to: [Mark], to_at: u64, count: u64) {
+    for i in 0..count { to[to_at + i] = from[from_at + i] }
+}
+
+pub fn copy_sheet(mut pool: [Mark], from: u64, to: u64, count: u64) {
+    for i in 0..count {
+        let m = pool[from * MARKS + i]
+        pool[to * MARKS + i] = m
+    }
+}
+
+// Laid folded: what lies right of the crease repeats what lies left.
+pub fn fold_paper(mut g: Game, mut bath: [Mark]) {
+    if g.fold == 0 || !has(g, FOLD_BOARD) || g.count.to_u64() + 2 >= MARKS { return }
+    let _ = add(mut g, mut bath, Mark { kind: MARK_FOLD, x: BATH_W * 0.5, y: 0.5, a: 1.0, b: 0.0 })
+    g.craft.folded = 1
+}
+
+pub fn unfold_paper(mut g: Game) {
+    if g.craft.folded == 0 || g.count == 0 { return }
+    g.count -= 1
+    g.touched += 1
+    g.craft.folded = 0
+}
+
+pub fn lift(mut g: Game, mut bath: [Mark], mut pool: [Mark]) -> bool {
+    if g.held == 1 || g.count == 0 || g.mode != 0 { return false }
+    settle(mut g, mut bath)
+    fold_paper(mut g, mut bath)
+    let n = g.count.to_u64()
+    let q = measure(bath, n)
+    let pattern = recognise(g.craft)
+    copy_marks(bath, 0, mut pool, SHEET_HELD * MARKS, n)
+    g.held_q = q
+    g.held_worth = appraise(g, q, g.craft, n, pattern)
+    g.held_pattern = pattern
+    g.held_craft = g.craft
+    g.held = 1
+    g.serial += 1
+    g.sheets[SHEET_HELD] = Sheet { used: 1, count: n.to_u32(), pattern: pattern, flowers: g.craft.flowers, serial: g.serial, worth: g.held_worth, q: q }
+    ask(mut g)
+    note(mut g, EVENT_LIFT, pattern.to_f32(), 0.0, 0.0, g.held_worth)
+    true
+}
+
+// Changed your mind: the ink is still on the water.
+pub fn put_back(mut g: Game) -> bool {
+    if g.held == 0 { return false }
+    g.held = 0
+    unfold_paper(mut g)
+    true
+}
+
+pub fn wanted(g: Game, spot: u64) -> f64 {
+    g.held_worth * granted(g, g.held_q, spot) * place_value(g, spot) * kind_factor(g, spot) * (if has(g, GONDOLA) { 1.4 } else { 1.0 })
+}
+
+// The best of the places that are asking.
+pub fn best_ask(g: Game) -> u64 {
+    let best: u64 = 0
+    let most: f64 = -1.0e300
+    for i in 0..4u64 {
+        let id = g.asks[i].to_u64()
+        if id >= SPOTS || holds_out(g, id) { continue }
+        let v = wanted(g, id) * (if gift_of(id) == GIFT_NAIL { 1.5 } else { 1.0 })
+        if g.places[id].hung == 1 { v = v - g.places[id].pay }
+        if v > most {
+            most = v
+            best = i
+        }
+    }
+    best
+}
+
+pub fn dress(mut g: Game, mut pool: [Mark], from: u64, spot: u64, pay: f64) {
+    let n = g.sheets[from].count.to_u64()
+    if from != spot { copy_sheet(mut pool, from, spot, n) }
+    let fresh = g.places[spot].hung == 0
+    g.sheets[spot] = g.sheets[from]
+    g.places[spot] = Place { hung: 1, worn: g.places[spot].worn + 1, pay: pay }
+    if fresh {
+        g.dressed += 1
+        let d = district(spot)
+        if dressed_in(g, d) == district_from(d + 1) - district_from(d) { note(mut g, EVENT_DISTRICT, d.to_f32(), 0.0, 0.0, 0.0) }
+    }
+    if has(g, POSTCARDS) || has(g, G_CAP) { equip(mut g) }
+}
+
+pub fn learn(mut g: Game, pattern: u32) {
+    if pattern == 0 { return }
+    let bit = 1u32 << (pattern - 1)
+    g.firsts = g.firsts | bit
+    if g.book & bit == 0 {
+        g.book = g.book | bit
+        equip(mut g)
+        note(mut g, EVENT_PATTERN, pattern.to_f32(), 0.0, 0.0, 0.0)
+    }
+}
+
+pub fn nearest_bare(g: Game, spot: u64) -> u64 {
+    let end = open_until(g)
+    for d in 1..SPOTS {
+        if spot + d < end && g.places[spot + d].hung == 0 && !holds_out(g, spot + d) { return spot + d }
+        if spot >= d && spot - d < end && g.places[spot - d].hung == 0 && !holds_out(g, spot - d) { return spot - d }
+    }
+    SPOTS
+}
+
+pub fn hang(mut g: Game, mut bath: [Mark], mut pool: [Mark], which: u64) -> bool {
+    if g.held == 0 || which >= 4 { return false }
+    let spot = g.asks[which].to_u64()
+    if spot >= SPOTS || holds_out(g, spot) { return false }
+    let pay = wanted(g, spot)
+    let gift = gift_of(spot)
+    let again = g.places[spot].hung == 1
+    // Repainting a wall pays for the improvement, and a little for the visit.
+    let paid = if again { std.f64.max(pay * 0.3, pay - g.places[spot].pay) } else { pay }
+    if gift == GIFT_NAIL { paid *= 1.5 }
+    earn(mut g, paid.floor())
+    dress(mut g, mut pool, SHEET_HELD, spot, if again { std.f64.max(pay, g.places[spot].pay) } else { pay })
+    note(mut g, EVENT_HUNG, spot.to_f32(), 0.0, 0.0, paid.floor())
+    learn(mut g, g.held_pattern)
+    g.prints += 1
+    if again && g.debt_paid == 0 && open_places(g) == open_until(g) { g.eased += 1 }
+    if has(g, S_QUARRY) || has(g, G_CLIMB) || gift == GIFT_NEXT {
+        let other = nearest_bare(g, spot)
+        if other < SPOTS {
+            let share = if has(g, S_QUARRY) { 1.0 } else { 0.7 }
+            let more = wanted(g, other) * share
+            dress(mut g, mut pool, SHEET_HELD, other, more)
+            let sum = (if has(g, S_QUARRY) { more } else { more * 0.5 }).floor()
+            earn(mut g, sum)
+            note(mut g, EVENT_HUNG, other.to_f32(), 1.0, 0.0, sum)
+        }
+    }
+    // Neris, Osk and the crowds wear whatever was made last.
+    if !has(g, LUNCH) || g.held_worth >= g.sheets[SHEET_WORN].worth {
+        let n = g.sheets[SHEET_HELD].count.to_u64()
+        copy_sheet(mut pool, SHEET_HELD, SHEET_WORN, n)
+        g.sheets[SHEET_WORN] = g.sheets[SHEET_HELD]
+    }
+    if has(g, SINGING) { g.song = 12.0 }
+    give(mut g, spot)
+    note(mut g, EVENT_GIFT, gift.to_f32(), spot.to_f32(), 0.0, 0.0)
+    if g.rig.chain_time > 0.0 {
+        if g.chain_left > 0.0 { g.chain = std.num.min(g.chain + 1, g.rig.chain_most) }
+        g.chain_left = g.rig.chain_time
+    }
+    g.held = 0
+    g.sheet += 1
+    if g.sheet >= g.rig.sheets {
+        drain(mut g)
+    } else {
+        // The bath goes on. Whatever is made next must improve on it to be cheered.
+        g.bath_best = g.bath_best * 0.6
+        if g.craft.folded == 1 && g.count > 0 {
+            g.count -= 1
+            g.craft.folded = 0
+        }
+        let x = 0.35 + 0.8 * rand(mut g)
+        let y = 0.3 + 0.4 * rand(mut g)
+        let turn: f32 = if rand(mut g) < 0.5 { 1.5 } else { -1.5 }
+        let _ = whirl(mut g, mut bath, x, y, turn, 0.42, 1.6)
+        g.looked = 0
+        g.past_count = 0
+    }
+    lend(mut g, mut bath)
+    ask(mut g)
+    true
+}
+
+// Back into the water for a second pattern over the first.
+pub fn dip(mut g: Game, mut bath: [Mark]) -> bool {
+    if g.held == 0 || !has(g, SECOND_BATH) || g.craft.dips > 0 || g.count.to_u64() + 60 > MARKS { return false }
+    let shape: f32 = g.stencil.to_f32()
+    let scale: f32 = if g.stencil == 1 { 5.0 } else if g.stencil == 2 { 2.4 } else { 4.0 }
+    let _ = add(mut g, mut bath, Mark { kind: MARK_DIP, a: 1.0, b: 0.0, e: shape, f: scale })
+    g.craft.dips = 1
+    if g.stencil > 0 { g.craft.masked = 1 }
+    g.held = 0
+    g.bath_best = g.bath_best * 0.8
+    true
+}
+
+// Skim the bath clean with a strip of old newspaper, as marblers do.
+pub fn skim(mut g: Game) -> bool {
+    if g.held == 1 || g.count == 0 { return false }
+    drain(mut g)
+    true
+}

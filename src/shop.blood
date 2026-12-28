@@ -1,0 +1,454 @@
+namespace sim
+
+// Everything that can be bought. The comments are the words players read:
+// tools/bindings.mjs turns "Name | what it does" into the shop's labels.
+
+pub const UPGRADES: u64 = 130
+pub const DRAWER_INKS: u32 = 0
+pub const DRAWER_TOOLS: u32 = 1
+pub const DRAWER_HELPERS: u32 = 2
+pub const DRAWER_TRADE: u32 = 3
+pub const DRAWER_GUILD: u32 = 4
+pub const DRAWER_PIGMENT: u32 = 5
+
+pub const GUILD_NONE: u32 = 0
+pub const GUILD_PEACOCK: u32 = 1
+pub const GUILD_STONE: u32 = 2
+pub const GUILD_GARDEN: u32 = 3
+pub const GUILD_TEMPEST: u32 = 4
+
+// ---- Inks. Yours for good.
+/// Weld Yellow | A new pot. The yellow of fresh bread, boiled from a roadside weed.
+pub const WELD: u64 = 0
+/// Eggshell White | A new pot. White that is actually there, for pushing the others apart.
+pub const EGGSHELL: u64 = 1
+/// Malachite | A new pot. Ground from green stone, and it still feels heavy.
+pub const MALACHITE: u64 = 2
+/// Lampblack | A new pot. Soot from a hundred lamps. Contrast loves it.
+pub const LAMPBLACK: u64 = 3
+/// Verdigris | A new pot. Scraped off the harbour's old copper roof.
+pub const VERDIGRIS: u64 = 4
+/// Cochineal | A new pot. A loud pink with a very small origin.
+pub const COCHINEAL: u64 = 5
+/// Smalt | A new pot. Blue glass, crushed until it is sky.
+pub const SMALT: u64 = 6
+/// Saffron | A new pot. Costs more than the boat it came in.
+pub const SAFFRON: u64 = 7
+/// Murex | A new pot. The purple that emperors kept to themselves.
+pub const MUREX: u64 = 8
+/// Shy Violet | An ink that behaves: it clears a ring of bare water around itself.
+pub const SHY_VIOLET: u64 = 9
+/// Drowned Green | An ink that behaves: it sinks below the others and fills every gap.
+pub const DROWNED_GREEN: u64 = 10
+/// Gold Leaf | An ink that behaves: real metal. It catches the sun wherever it hangs.
+pub const GOLD_LEAF: u64 = 11
+/// Moon Silver | An ink that behaves: cold metal, brightest in shadow.
+pub const MOON_SILVER: u64 = 12
+/// Wanderer | An ink that behaves: a deep red that keeps creeping outward by itself.
+pub const WANDERER: u64 = 13
+/// Rose Window | An ink that behaves: it opens in six petals instead of a circle.
+pub const ROSE_WINDOW: u64 = 14
+/// Opal | An ink that behaves: its hue slides from rim to heart.
+pub const OPAL: u64 = 15
+
+// ---- Tools. Nobody can wash what is in your hands.
+/// Ilaria's Comb | Drag across the water and the ink feathers. Your aunt's, back from the pawnshop.
+pub const COMB: u64 = 16
+/// Longer Teeth | Every comb pulls ink 60% further.
+pub const LONG_TEETH: u64 = 17
+/// Wide Rake | A second comb: five far-apart tines, for the broad come-and-go.
+pub const RAKE: u64 = 18
+/// Fine Comb | A third comb: twenty-four close teeth. Lines like engraving.
+pub const FINE_COMB: u64 = 19
+/// Flicking Brush | A new way to drop: a flick scatters nine small beads.
+pub const BRUSH: u64 = 20
+/// Eddy Stick | A new way to drag: stir, and the bath turns around your hand.
+pub const EDDY_STICK: u64 = 21
+/// Stylus | A new way to drag: a single hair-thin line, for drawing by hand.
+pub const STYLUS: u64 = 22
+/// Tulip | A new way to drop: one tap raises a tulip, leaf and stem.
+pub const TULIP: u64 = 23
+/// Carnation | Flowers take turns: every second one opens as a frilled carnation.
+pub const CARNATION: u64 = 24
+/// Ox Gall | A new way to drop: clear drops that push ink into bright veins.
+pub const GALL: u64 = 25
+/// Ring Dipper | A new way to drop: five rings in turn, ink and water, as in suminagashi.
+pub const RINGS: u64 = 26
+/// Sea-Wave Rail | Long strokes leave a gentle wave through the whole bath.
+pub const SEA_WAVE: u64 = 27
+/// Twin Nib | A switch: each drop also lands mirrored on the far side of the bath.
+pub const TWIN_NIB: u64 = 28
+/// Second Bath | Dip a finished print again. The new ink floats over the old.
+pub const SECOND_BATH: u64 = 29
+/// Band Stencil | Second baths can take in diagonal bands, letting the first print through.
+pub const STENCIL_BAND: u64 = 30
+/// Medallion Stencil | Second baths can take only inside a great circle.
+pub const STENCIL_ROUND: u64 = 31
+/// Lattice Stencil | Second baths can take in a lattice of diamonds.
+pub const STENCIL_LATTICE: u64 = 32
+/// Fold Board | A switch: paper is laid folded, so a print opens in perfect symmetry.
+pub const FOLD_BOARD: u64 = 33
+/// Thick Size | More seaweed in the bath. Every line stands sharper and closer.
+pub const THICK_SIZE: u64 = 34
+/// Copper Kettle | Drops land 35% bigger, and holding pours twice as fast.
+pub const KETTLE: u64 = 35
+
+// ---- Helpers. They stay with the shop.
+/// Leaky Pot | A pot over the bath that drips by itself every few seconds.
+pub const DRIPPER: u64 = 36
+/// Leakier Pot | A second dripping pot, out of step with the first.
+pub const DRIPPER_TWO: u64 = 37
+/// Pot Rail | Dripping pots roll along a rail and space their drops evenly.
+pub const POT_RAIL: u64 = 38
+/// Colour Valve | Dripping pots change ink with every drop.
+pub const VALVE: u64 = 39
+/// Learning Gantry | It watches your last long stroke, then repeats it on fresh ink.
+pub const GANTRY: u64 = 40
+/// Cross Gantry | A second arm follows the first at right angles.
+pub const GANTRY_CROSS: u64 = 41
+/// Long Memory | The gantry remembers your last three strokes and plays them in order.
+pub const GANTRY_MEMORY: u64 = 42
+/// Paper Boy | When your hands are still, he lifts a ready print and hangs it.
+pub const PAPER_BOY: u64 = 43
+/// Pim | An apprentice, nine years old. Copies your last print and adds a great many dots.
+pub const PIM: u64 = 44
+/// Pim's Pockets | Pim finds more ink in there. Bigger dots, more colours, 60% dearer prints.
+pub const PIM_TWO: u64 = 45
+/// Sabela | An apprentice who owns a ruler. Folds your print in two and combs it straight.
+pub const SABELA: u64 = 46
+/// Sabela's Ruler | Twice across, never crooked. Her prints are worth 60% more.
+pub const SABELA_TWO: u64 = 47
+/// Tov | An apprentice who is mostly elsewhere. Turns your print into weather.
+pub const TOV: u64 = 48
+/// Tov, Awake | Someone made him breakfast. Bigger storms, 60% dearer prints.
+pub const TOV_TWO: u64 = 49
+/// Second Gondola | Osk's cousin rows too. Every place you hang pays 40% more on the spot.
+pub const GONDOLA: u64 = 50
+/// Osk Sings | A hung print makes the whole canal pay double for twelve seconds.
+pub const SINGING: u64 = 51
+/// Shared Lunch | Apprentices study your best print of the season, not your last one.
+pub const LUNCH: u64 = 52
+/// Night Lamp | Work goes on for eight hours while you are away, not two.
+pub const NIGHT_LAMP: u64 = 53
+
+// ---- Trade. Washed away at Carnival.
+/// Shop Sign | Visitors find you. Hung prints earn 40% more.
+pub const SIGN: u64 = 54
+/// Onlookers | People stop to watch the bath. Coins thrown while you work double.
+pub const ONLOOKERS: u64 = 55
+/// Wishing Slate | Places tell you a second wish, and granted wishes pay 50% more.
+pub const SLATE: u64 = 56
+/// Umbrella Trade | Awnings, umbrellas, washing and bunting pay double.
+pub const UMBRELLAS: u64 = 57
+/// Boatyard Friend | Boats pay two and a half times as much.
+pub const BOATYARD: u64 = 58
+/// Limewash Ladder | Houses and palaces pay 60% more.
+pub const LADDER: u64 = 59
+/// Pigeon Post | Pigeons, crowds and kites pay triple, and there are more of them.
+pub const PIGEONS: u64 = 60
+/// Dyers' Street | Many colours count for much more.
+pub const DYERS: u64 = 61
+/// Printer's Eye | Contrast counts for much more.
+pub const PRINTERS: u64 = 62
+/// Lacemakers' Row | Fineness counts for much more.
+pub const LACEMAKERS: u64 = 63
+/// Mirror Seller | Symmetry counts for much more.
+pub const MIRRORS: u64 = 64
+/// Weathervane | Swirl counts for much more.
+pub const WEATHERVANE: u64 = 65
+/// Quiet Room | Empty space counts for much more.
+pub const QUIET: u64 = 66
+/// Pattern Book | Traditional patterns are recognised by name and sell for 50% more.
+pub const PATTERN_BOOK: u64 = 67
+/// First Editions | The first of each pattern in a season sells for three times as much.
+pub const FIRST_EDITIONS: u64 = 68
+/// Postcards | Every place in colour raises all prices by 2%.
+pub const POSTCARDS: u64 = 69
+/// Evening Lanterns | Lanterns along the canal. Hung prints earn 60% more.
+pub const LANTERNS: u64 = 70
+/// Good Neighbours | A place next to another in colour earns 50% more.
+pub const NEIGHBOURS: u64 = 71
+/// Street Musicians | They play your prints. Every mark in one raises its price by 1%.
+pub const MUSICIANS: u64 = 72
+/// Tea on the Quay | Onlookers stay. Coins thrown while you work also raise the print's price.
+pub const TEA: u64 = 73
+
+// ---- The Peacock guild: combs, crossed and crossed again.
+/// Nonpareil Teeth | Combs gain half as many tines again, set closer.
+pub const P_TEETH: u64 = 74
+/// Crosswise | Each stroke square to the last adds 12% to the print, up to eight times.
+pub const P_CROSS: u64 = 75
+/// Echo Rail | Every stroke comes back beside itself: come-and-go in one move.
+pub const P_ECHO: u64 = 76
+/// Price of Feathers | Fineness counts double.
+pub const P_PRICE: u64 = 77
+/// Edge to Edge | Any comb stroke runs the full width of the bath.
+pub const P_EDGE: u64 = 78
+/// Bouquet | The fourth crossed stroke sends a peacock wave through the pattern.
+pub const P_BOUQUET: u64 = 79
+/// Comb Orchestra | Gantries play twice as often.
+pub const P_ORCHESTRA: u64 = 80
+/// Thousand Threads | A print is multiplied by its own fineness, up to threefold.
+pub const P_CAP: u64 = 81
+// ---- The Stone guild: weight, veins and nerve.
+/// Heavy Ladle | Drops land half as big again, and a handful of marks makes a finished print.
+pub const S_LADLE: u64 = 82
+/// Veining | Every fourth drop is followed by clear gall, which cracks the ink into veins.
+pub const S_VEIN: u64 = 83
+/// Quarry Contract | One print dresses two places at once, and both pay in full.
+pub const S_QUARRY: u64 = 84
+/// Weight of Colour | Contrast counts double.
+pub const S_WEIGHT: u64 = 85
+/// Strata | A drop inside the last drop adds 18% to the print, up to eight times.
+pub const S_STRATA: u64 = 86
+/// Slow Pour | Held pours grow twice as wide, and each one adds 10%, up to five times.
+pub const S_POUR: u64 = 87
+/// Boulder Pots | Dripping pots let go of boulders.
+pub const S_BOULDER: u64 = 88
+/// Keystone | Prints of sixteen marks or fewer are worth three times as much.
+pub const S_CAP: u64 = 89
+// ---- The Garden guild: flowers that spread.
+/// Seedbed | Every fourth plain drop comes up as a flower.
+pub const G_SEED: u64 = 90
+/// Climbing Print | A hung print also climbs onto the nearest bare place.
+pub const G_CLIMB: u64 = 91
+/// Perennials | Hung prints earn more the longer they hang, up to double.
+pub const G_PERENNIAL: u64 = 92
+/// Bees | Each flower brings a shower of coins from the onlookers.
+pub const G_BEES: u64 = 93
+/// Formal Beds | Symmetry counts double.
+pub const G_BEDS: u64 = 94
+/// Greenhouse | Apprentices plant flowers in everything they make.
+pub const G_GREENHOUSE: u64 = 95
+/// Trellis | Flowers come up in mirrored pairs.
+pub const G_TRELLIS: u64 = 96
+/// Orchard | Every flower hanging in the city raises all prices by 3%.
+pub const G_CAP: u64 = 97
+// ---- The Tempest guild: water that will not wait.
+/// Restless Water | The bath turns slowly by itself. Swirl counts double.
+pub const T_WATER: u64 = 98
+/// Second Sheet | Lifting a print leaves the bath full. Pull a second, different one.
+pub const T_SECOND: u64 = 99
+/// Third Sheet | And a third.
+pub const T_THIRD: u64 = 100
+/// Quick Weather | Each print hung within thirty seconds of the last adds 15%, up to eight times.
+pub const T_CHAIN: u64 = 101
+/// Cross-Current | A second eddy turns against the first.
+pub const T_CROSS: u64 = 102
+/// Squall | Every fifteen seconds a gust rolls a wave across the bath.
+pub const T_SQUALL: u64 = 103
+/// Storm Glass | Quick Weather lasts a full minute and climbs to twelve.
+pub const T_GLASS: u64 = 104
+/// Eye of the Storm | Each further sheet from one bath is worth 60% more than the last.
+pub const T_CAP: u64 = 105
+
+// ---- Pigments, carried from season to season.
+/// Deep Ground | Everything you make is worth half as much again.
+pub const D_GROUND: u64 = 106
+/// Remembered Walls | The alley keeps your prints through Carnival.
+pub const D_ALLEY: u64 = 107
+/// Remembered Market | The market keeps your prints through Carnival.
+pub const D_MARKET: u64 = 108
+/// Coins in the Lining | Start each season with money for the first shelf of upgrades.
+pub const D_COINS: u64 = 109
+/// Open Door | A fourth place asks for each print.
+pub const D_DOOR: u64 = 110
+/// Second Banner | Hang two banners at Carnival, and live by both their rules.
+pub const D_BANNER: u64 = 111
+/// Warm Paper | Hung prints earn half as much again.
+pub const D_PAPER: u64 = 112
+/// Their Own Keys | Apprentices work twice as fast.
+pub const D_KEYS: u64 = 113
+/// Seventh Sense | Granted wishes pay 60% more.
+pub const D_SENSE: u64 = 114
+/// Tide Gate | A switch: let the canal into the bath, and it turns as you work.
+pub const D_TIDE: u64 = 115
+/// Guest of the Guilds | The first two works of a second guild are open to you.
+pub const D_GUEST: u64 = 116
+/// Bright Thread | Each pattern in your book raises all prices by 5%.
+pub const D_THREAD: u64 = 117
+/// Marbler's Boat | Your bath floats on the canal itself. Every print also colours the water, and pays double.
+pub const D_BOAT: u64 = 118
+/// Ilaria's Ledger | Instalments on the debt are a third smaller.
+pub const D_LEDGER: u64 = 119
+/// Crowded Quay | Coins thrown while you work triple.
+pub const D_CROWD: u64 = 120
+/// Two Hands | Pots, gantries and brushes work half as fast again.
+pub const D_HANDS: u64 = 121
+/// Salt Glaze | Metal inks and inks that behave raise a print's price by 8% each.
+pub const D_SALT: u64 = 122
+/// The Whole Rainbow | Three more colours in a print count as the finest quality of all.
+pub const D_RAINBOW: u64 = 123
+
+// ---- Ranks. Bought again and again.
+/// Better Paper | Prints are worth 25% more.
+pub const R_PAPER: u64 = 124
+/// Sturdy Hooks | Hung prints earn 25% more.
+pub const R_HOOKS: u64 = 125
+/// Bigger Crowd | Coins thrown while you work grow by 30%.
+pub const R_CROWD: u64 = 126
+/// Quick Apprentices | Apprentices work 15% faster.
+pub const R_QUICK: u64 = 127
+/// Rosewater | Granted wishes pay 15% more.
+pub const R_WISH: u64 = 128
+/// Fountain Pots | Dripping pots and gantries work 15% faster.
+pub const R_POTS: u64 = 129
+
+@derive(Copy)
+pub struct Card {
+    drawer: u32
+    guild: u32 = 0
+    // The season it first appears in, its price, and the card it stands on.
+    season: u32 = 1
+    price: f64
+    need: u64 = 999
+    most: u32 = 1
+}
+
+// Four ranks multiply each other, so each one's price has to outrun all four.
+const RANK_GROWTH: f64 = 3.2
+const FREE: u64 = 999
+
+pub fn card(id: u64) -> Card {
+    if id < 16 {
+        let price: [f64; 16] = [18.0, 40.0, 270.0, 1900.0, 20000.0, 360000.0, 4600000.0, 19000000.0, 250000000.0, 730000000.0, 1300000000.0, 21000000000.0, 270000000000.0, 4500000000000.0, 560000000000.0, 18000000000000.0]
+        let season: [u32; 16] = [1, 1, 1, 1, 1, 2, 2, 2, 2, 2, 3, 3, 4, 4, 3, 4]
+        return Card { drawer: DRAWER_INKS, season: season[id], price: price[id] }
+    }
+    if id < 36 {
+        let price: [f64; 20] = [12.0, 130.0, 190.0, 6300.0, 410.0, 1100000.0, 41000.0, 250000.0, 28000000.0, 1500000000.0, 14000000.0, 61000000000.0, 120000000.0, 420000000.0, 12000000000.0, 180000000000.0, 2200000000000.0, 3800000000.0, 1100000000000.0, 2900.0]
+        let season: [u32; 20] = [1, 1, 1, 1, 1, 2, 2, 2, 2, 2, 2, 3, 2, 3, 3, 3, 4, 3, 4, 1]
+        let need: [u64; 20] = [FREE, COMB, COMB, RAKE, FREE, COMB, COMB, STYLUS, TULIP, FREE, FREE, FINE_COMB, FREE, FREE, SECOND_BATH, SECOND_BATH, SECOND_BATH, TWIN_NIB, FINE_COMB, FREE]
+        let i = id - 16
+        return Card { drawer: DRAWER_TOOLS, season: season[i], price: price[i], need: need[i] }
+    }
+    if id < 54 {
+        let price: [f64; 18] = [85.0, 1300.0, 9300.0, 30000.0, 120000.0, 170000000.0, 6600000000.0, 520000.0, 20000.0, 58000000.0, 6600000.0, 100000000000.0, 510000000.0, 9000000000000.0, 3200000.0, 1000000000.0, 540000000000.0, 83000000.0]
+        let season: [u32; 18] = [1, 1, 1, 1, 2, 2, 3, 2, 2, 2, 2, 3, 2, 4, 2, 2, 4, 2]
+        let need: [u64; 18] = [FREE, DRIPPER, DRIPPER, DRIPPER, RAKE, GANTRY, GANTRY_CROSS, DRIPPER, FREE, PIM, PIM, SABELA, SABELA, TOV, FREE, GONDOLA, TOV, PIM]
+        let i = id - 36
+        return Card { drawer: DRAWER_HELPERS, season: season[i], price: price[i], need: need[i] }
+    }
+    if id < 74 {
+        let price: [f64; 20] = [26.0, 55.0, 600.0, 890.0, 4200.0, 14000.0, 1500000.0, 59000.0, 85000.0, 180000.0, 750000.0, 2200000.0, 9400000.0, 29000.0, 2300000000.0, 40000000.0, 350000000.0, 35000000000.0, 320000000000.0, 700000000.0]
+        let season: [u32; 20] = [1, 1, 1, 1, 1, 1, 2, 2, 2, 2, 2, 2, 2, 2, 3, 2, 2, 3, 3, 3]
+        let need: [u64; 20] = [FREE, FREE, SIGN, SIGN, SIGN, SIGN, UMBRELLAS, SLATE, SLATE, SLATE, SLATE, SLATE, SLATE, SLATE, PATTERN_BOOK, SIGN, SIGN, POSTCARDS, PATTERN_BOOK, ONLOOKERS]
+        let i = id - 54
+        return Card { drawer: DRAWER_TRADE, season: season[i], price: price[i], need: need[i] }
+    }
+    if id < 106 {
+        // Guild works share a ladder of prices so that no guild is the cheap one.
+        let price: [f64; 8] = [30000.0, 1000000.0, 40000000.0, 450000000.0, 12000000000.0, 150000000000.0, 700000000000.0, 4500000000000.0]
+        let season: [u32; 8] = [2, 2, 2, 3, 3, 3, 4, 4]
+        let i = (id - 74) % 8
+        let which = ((id - 74) / 8).to_u32() + 1
+        return Card { drawer: DRAWER_GUILD, guild: which, season: season[i], price: price[i], need: if i == 0 { FREE } else { id - 1 } }
+    }
+    if id < 124 {
+        let price: [f64; 18] = [3.0, 4.0, 12.0, 2.0, 5.0, 8.0, 5.0, 8.0, 6.0, 7.0, 16.0, 9.0, 14.0, 6.0, 5.0, 9.0, 10.0, 18.0]
+        let season: [u32; 18] = [2, 2, 3, 2, 2, 3, 2, 3, 2, 3, 3, 2, 4, 2, 2, 2, 3, 4]
+        let i = id - 106
+        return Card { drawer: DRAWER_PIGMENT, season: season[i], price: price[i], need: if id == D_MARKET { D_ALLEY } else { FREE } }
+    }
+    let price: [f64; 6] = [45.0, 60.0, 40.0, 20000.0, 350.0, 500.0]
+    let need: [u64; 6] = [FREE, SIGN, ONLOOKERS, PIM, SLATE, DRIPPER]
+    let i = id - 124
+    Card { drawer: DRAWER_TRADE, season: 1, price: price[i], need: need[i], most: 12 }
+}
+
+pub fn has(g: Game, id: u64) -> bool { g.own[id] > 0 }
+
+/// The price of the next copy.
+pub fn price(g: Game, id: u64) -> f64 {
+    let c = card(id)
+    if id < 124 { return if g.supply == 1 && id < 74 { (c.price * 0.8).ceil() } else { c.price } }
+    let full = c.price * std.f64.pow(RANK_GROWTH, g.own[id].to_f64())
+    if g.supply == 1 { (full * 0.8).ceil() } else { full }
+}
+
+pub fn kept(id: u64) -> bool { id < 54 || (id >= 106 && id < 124) }
+
+// Works of the guild you belong to, or the first two of the guild hosting you.
+pub fn guild_open(g: Game, id: u64) -> bool {
+    let c = card(id)
+    if c.guild == 0 || c.guild == g.guild { return true }
+    c.guild == g.guest && has(g, D_GUEST) && (id - 74) % 8 < 2
+}
+
+pub fn listed(g: Game, id: u64) -> bool {
+    if id >= UPGRADES { return false }
+    let c = card(id)
+    if c.season > g.season && g.won == 0 { return false }
+    if c.drawer == DRAWER_GUILD && !guild_open(g, id) { return false }
+    if g.own[id] >= c.most || g.known[id] > 0 { return false }
+    c.need == FREE || learned(g, c.need)
+}
+
+pub fn affordable(g: Game, id: u64) -> bool {
+    if card(id).drawer == DRAWER_PIGMENT { g.pigment >= price(g, id) } else { g.coins >= price(g, id) }
+}
+
+pub fn buy(mut g: Game, id: u64) -> bool {
+    if !listed(g, id) || !affordable(g, id) { return false }
+    let cost = price(g, id)
+    if card(id).drawer == DRAWER_PIGMENT {
+        g.pigment -= cost
+    } else {
+        g.coins -= cost
+        if card(id).drawer == DRAWER_GUILD { g.guild_paid += cost }
+    }
+    if id < 74 || id >= 124 { g.supply = 0 }
+    if group_of(id) > 0 { take_up(mut g, id) } else { g.own[id] += 1 }
+    g.bought += 1
+    if id < 16 { fill_pot(mut g, id + 3) }
+    equip(mut g)
+    if id == COMB || id == RAKE || id == FINE_COMB || id == EDDY_STICK || id == STYLUS { g.drag_tool = drag_of(id) }
+    if id == BRUSH || id == TULIP || id == GALL || id == RINGS { g.drop_tool = drop_of(id) }
+    note(mut g, EVENT_BOUGHT, id.to_f32(), 0.0, 0.0, cost)
+    true
+}
+
+// A new ink goes into an empty pot. If all six are full it takes the one after
+// the pot in hand, so that nobody buys a colour and then cannot find it.
+pub fn fill_pot(mut g: Game, ink: u64) {
+    for i in 0..6u64 {
+        if g.pots[i] == 0 {
+            g.pots[i] = ink.to_u32()
+            return
+        }
+    }
+    g.pots[((g.pot + 1) % 6).to_u64()] = ink.to_u32()
+    g.palette = 0
+}
+
+pub fn ink_owned(g: Game, ink: u64) -> bool { ink == 1 || ink == 2 || (ink >= 3 && ink <= INKS && has(g, ink - 3)) }
+
+// Changing guilds is always free: what you put in comes back.
+pub fn join_guild(mut g: Game, guild: u32) -> bool {
+    if guild > 4 || g.season < 2 { return false }
+    if guild == g.guild { return true }
+    g.coins += g.guild_paid
+    g.guild_paid = 0.0
+    for id in 74..106u64 { g.own[id] = 0 }
+    g.guild = guild
+    if g.guest == guild { g.guest = 0 }
+    if guild > 0 { let _ = choose_palette(mut g, guild + 1) }
+    equip(mut g)
+    note(mut g, EVENT_GUILD, guild.to_f32(), 0.0, 0.0, 0.0)
+    true
+}
+
+pub fn invite_guest(mut g: Game, guild: u32) -> bool {
+    if guild > 4 || guild == g.guild || !has(g, D_GUEST) { return false }
+    if g.guest == guild { return true }
+    for id in 74..106u64 {
+        if card(id).guild == g.guest && g.own[id] > 0 {
+            g.coins += card(id).price
+            g.guild_paid -= card(id).price
+            g.own[id] = 0
+        }
+    }
+    g.guest = guild
+    equip(mut g)
+    true
+}

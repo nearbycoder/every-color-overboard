@@ -1,0 +1,155 @@
+namespace sim
+
+// Money owed, Carnival, and the year that follows. Once a season the rain takes
+// the whole city's colour down to the lagoon, and Neris starts again knowing more.
+
+// Seasons a banner can bring. Each one is won by a print that is most like it.
+//
+// Dyers' Year | Many colours count for far more. One drop in three splits into three colours.
+// Chequer Year | Contrast counts for far more. Every drop carries its opposite at the heart.
+// Lace Year | Fineness counts for far more. Drops land smaller, and combs stay sharp.
+// Mirror Year | Symmetry counts for far more. Every drop you make lands twice, mirrored.
+// Year of Winds | Swirl counts for far more. The bath turns slowly by itself.
+// Quiet Year | Empty space counts for far more. Prints of twelve marks or fewer pay double.
+
+pub fn debt(g: Game) -> f64 {
+    let sum: [f64; 5] = [0.0, 45000.0, 1400000000.0, 700000000000.0, 16000000000000.0]
+    let owed = sum[std.num.min(g.season, 4).to_u64()]
+    let share = std.f64.max(0.4, std.f64.pow(0.99, g.eased.to_f64()))
+    (owed * share * (if has(g, D_LEDGER) { 0.67 } else { 1.0 })).ceil()
+}
+
+pub fn pay_debt(mut g: Game) -> bool {
+    if g.debt_paid == 1 || g.coins < debt(g) || g.mode != 0 { return false }
+    g.coins -= debt(g)
+    g.debt_paid = 1
+    note(mut g, EVENT_DEBT, g.season.to_f32(), 0.0, 0.0, debt(g))
+    true
+}
+
+pub fn open_places(g: Game) -> u64 {
+    let n: u64 = 0
+    for i in 0..open_until(g) { if g.places[i].hung == 1 { n += 1 } }
+    n
+}
+
+pub fn carnival_ready(g: Game) -> bool {
+    g.mode == 0 && g.debt_paid == 1 && open_places(g) == open_until(g)
+}
+
+// Pigment: what the paper remembers. Paid for places, patterns and earnings.
+pub fn pigment_due(g: Game) -> f64 {
+    let places = open_places(g).to_f64() * 0.3
+    let patterns = book_size(g).to_f64() * 0.75
+    let money = std.f64.max(0.0, std.f64.log10(g.season_earned + 10.0) - 2.0) * 1.6
+    (4.0 + places + patterns + money).floor()
+}
+
+// The hanging print that is most like a rule.
+pub fn banner_for(g: Game, rule: u32) -> u64 {
+    if rule < 1 || rule > 6 { return SPOTS }
+    let best = SPOTS
+    let most: f32 = -1.0
+    for i in 0..open_until(g) {
+        if g.places[i].hung == 0 { continue }
+        let v = g.sheets[i].q[(rule - 1).to_u64()]
+        if v > most {
+            most = v
+            best = i
+        }
+    }
+    best
+}
+
+fn keep_print(mut g: Game, mut pool: [Mark], spot: u64, slot: u64) {
+    if spot >= SPOTS || slot >= 6 { return }
+    let to = GALLERY + slot
+    copy_sheet(mut pool, spot, to, g.sheets[spot].count.to_u64())
+    g.sheets[to] = g.sheets[spot]
+}
+
+pub fn wash(mut g: Game) {
+    for i in 0..SPOTS {
+        let d = district(i)
+        let kept_street = (d == 0 && has(g, D_ALLEY)) || (d == 1 && has(g, D_MARKET))
+        if kept_street && g.places[i].hung == 1 { continue }
+        g.places[i] = Place {}
+        g.sheets[i] = Sheet {}
+    }
+    g.dressed = open_places(g).to_u32()
+    for id in 0..UPGRADES { if !kept(id) {
+        g.own[id] = 0
+        g.known[id] = 0
+    } }
+    g.guild = 0
+    g.guest = 0
+    g.guild_paid = 0.0
+    g.debt_paid = 0
+    g.season_earned = 0.0
+    g.firsts = 0
+    g.chain = 0
+    g.chain_left = 0.0
+    g.song = 0.0
+    g.word = 0
+    g.crowd = 0
+    g.lent = 0
+    g.supply = 0
+    g.eased = 0
+    g.held = 0
+    g.prints = 0
+    let lining: [f64; 5] = [0.0, 0.0, 12000.0, 40000000.0, 20000000000.0]
+    g.coins = if has(g, D_COINS) { lining[g.season.to_u64()] } else { 0.0 }
+    drain(mut g)
+}
+
+// The rain. `first` and `second` are the rules of the banners hung this night.
+pub fn carnival(mut g: Game, mut pool: [Mark], first: u32, second: u32) -> bool {
+    if !carnival_ready(g) || first < 1 || first > 6 { return false }
+    if g.season >= 4 && g.won == 0 { return false }
+    let two = if has(g, D_BANNER) && second >= 1 && second <= 6 && second != first { second } else { 0u32 }
+    let slot = if g.won == 1 { 4u64 } else { (g.season - 1).to_u64() }
+    keep_print(mut g, mut pool, banner_for(g, first), slot)
+    if two > 0 { keep_print(mut g, mut pool, banner_for(g, two), 5) }
+    let gain = pigment_due(g)
+    g.pigment += gain
+    g.rule = first
+    g.rule_two = two
+    if g.won == 1 { g.city += 1 } else { g.season += 1 }
+    wash(mut g)
+    equip(mut g)
+    note(mut g, EVENT_CARNIVAL, first.to_f32(), 0.0, 0.0, gain)
+    true
+}
+
+// Pigments can be gathered up and spent differently at any time, for nothing.
+pub fn regather(mut g: Game) {
+    for id in 106..124u64 {
+        if learned(g, id) {
+            g.pigment += card(id).price
+            g.own[id] = 0
+            g.known[id] = 0
+        }
+    }
+    if g.guest > 0 {
+        for id in 74..106u64 {
+            if card(id).guild == g.guest && g.own[id] > 0 {
+                g.coins += card(id).price
+                g.guild_paid -= card(id).price
+                g.own[id] = 0
+            }
+        }
+        g.guest = 0
+    }
+    g.tide = 0
+    equip(mut g)
+}
+
+// ---- While the player is away
+
+pub fn away(mut g: Game, seconds: f64) -> f64 {
+    if g.mode != 0 || !(seconds >= 60.0) { return 0.0 }
+    let sum = (footfall(mut g) * std.f64.min(seconds, g.rig.away) * 0.5).floor()
+    if !(sum > 0.0) { return 0.0 }
+    earn(mut g, sum)
+    sum
+}

@@ -1,0 +1,87 @@
+namespace sim
+
+// Either/or. Some upgrades share a place with room for only so many. Each is
+// paid for once and then belongs to Neris; changing which are in use is free.
+//
+// tools/bindings.mjs reads the lines below: a name, and what the place is.
+
+// In the Bath | The water can only be one kind of water.
+// Over the Bath | The beam holds two machines.
+// The Stencil Hook | One stencil hangs by the tray.
+// Apprentices' Project | There is one good chair, and they take turns.
+// Osk's Evenings | He can row or he can sing.
+// Shop Window | Two things go in the window. They tell the city what to look for.
+// Regulars | Two of the trades get their prints first.
+// The Quay | There is room for three outside the door.
+// The Great Work | One at a time. Ilaria was firm about it.
+// Ilaria's Lessons | Two are as many as anyone can keep in mind.
+pub const GROUPS: u64 = 10
+
+pub fn group_of(id: u64) -> u64 {
+    if id == SEA_WAVE || id == THICK_SIZE || id == KETTLE { return 1 }
+    if id == DRIPPER_TWO || id == POT_RAIL || id == GANTRY_CROSS || id == GANTRY_MEMORY { return 2 }
+    if id >= STENCIL_BAND && id <= STENCIL_LATTICE { return 3 }
+    if id == PIM_TWO || id == SABELA_TWO || id == TOV_TWO { return 4 }
+    if id == GONDOLA || id == SINGING { return 5 }
+    if id >= DYERS && id <= QUIET { return 6 }
+    if id >= UMBRELLAS && id <= PIGEONS { return 7 }
+    if id >= FIRST_EDITIONS && id <= TEA { return 8 }
+    if id == D_BOAT || id == D_HANDS || id == D_SALT || id == D_RAINBOW { return 9 }
+    if id == D_PAPER || id == D_KEYS || id == D_SENSE || id == D_CROWD { return 10 }
+    0
+}
+
+pub fn group_room(group: u64) -> u32 {
+    let most: [u32; 11] = [0, 1, 2, 1, 1, 1, 2, 2, 3, 1, 2]
+    if group > GROUPS { 0 } else { most[group] }
+}
+
+/// Paid for, whether or not it is in use today.
+pub fn learned(g: Game, id: u64) -> bool { g.own[id] > 0 || g.known[id] > 0 }
+
+pub fn in_use(g: Game, group: u64) -> u32 {
+    let n: u32 = 0
+    for id in 0..UPGRADES { if g.own[id] > 0 && group_of(id) == group { n += 1 } }
+    n
+}
+
+// What would be put away to make room for `id`: whichever was chosen longest ago.
+pub fn makes_way(g: Game, id: u64) -> u64 {
+    let group = group_of(id)
+    if group == 0 || g.own[id] > 0 || in_use(g, group) < group_room(group) { return UPGRADES }
+    let best = UPGRADES
+    let oldest: u32 = 4294967295
+    for k in 0..UPGRADES {
+        if g.own[k] > 0 && group_of(k) == group && g.known[k] < oldest {
+            oldest = g.known[k]
+            best = k
+        }
+    }
+    best
+}
+
+pub fn put_away(mut g: Game, id: u64) -> bool {
+    if id >= UPGRADES || group_of(id) == 0 || g.own[id] == 0 { return false }
+    g.own[id] = 0
+    if group_of(id) == 3 && g.stencil > 0 && !has(g, STENCIL_BAND + g.stencil.to_u64() - 1) { g.stencil = 0 }
+    equip(mut g)
+    true
+}
+
+// Put `id` to use, making room for it. The caller has seen that it is paid for.
+pub fn take_up(mut g: Game, id: u64) {
+    let out = makes_way(g, id)
+    if out < UPGRADES { let _ = put_away(mut g, out) }
+    g.turn += 1
+    g.known[id] = g.turn
+    g.own[id] = 1
+    if group_of(id) == 3 { g.stencil = (id - STENCIL_BAND).to_u32() + 1 }
+}
+
+pub fn swap(mut g: Game, id: u64) -> bool {
+    if id >= UPGRADES || group_of(id) == 0 || g.known[id] == 0 || g.own[id] > 0 { return false }
+    take_up(mut g, id)
+    equip(mut g)
+    note(mut g, EVENT_SWAP, id.to_f32(), 0.0, 0.0, 0.0)
+    true
+}

@@ -1,0 +1,98 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Every Color Overboard: a marbling game</title>
+<meta name="description" content="Drop ink on water, comb it, lift the paper, and hang what you made on a canal city that went white. A free game for the browser.">
+<meta name="theme-color" content="#f3ead7">
+<meta property="og:title" content="Every Color Overboard">
+<meta property="og:description" content="Paint the water. Dress the city. A free marbling game for the browser.">
+<meta property="og:image" content="https://nearbycoder.github.io/every-color-overboard/media/cover.jpg">
+<meta property="og:type" content="website">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="voice" content="Morning. You&#39;ll be the niece. Go on, then. Touch the water.">
+<link rel="icon" href="media/icon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="site.css">
+</head>
+<body>
+<a class="skip" href="#street">Skip the water</a>
+<header id="tray">
+  <canvas id="water" tabindex="0" aria-label="A working marbling tray. Click or tap to drop ink, drag to comb it. With the keyboard, press Space to drop ink and C to comb."></canvas>
+  <div class="title">
+    <h1>Every Color <span>Overboard</span></h1>
+    <p>Paint the water. Dress the city.</p>
+    <nav aria-label="Start here"><a class="play" href="play/">Play the game</a><a class="watch" href="#trailer">Watch the trailer</a></nav>
+  </div>
+  <div class="rim">
+    <p id="hint">That is the real tray from the game. Put some ink in it.</p>
+    <button id="paper" disabled>Lift the paper</button>
+  </div>
+</header>
+
+<main>
+<section id="street" aria-labelledby="street-h">
+  <div class="words">
+    <h2 id="street-h">Twelve walls, all white</h2>
+    <p id="street-p">In Lacuna the colour went out of everything, so slowly that people stopped mentioning it. Lift the paper from the tray up there and it hangs on the next bare wall. Any print will do.</p>
+  </div>
+  <p id="osk" role="status"></p>
+  <div id="canal"></div>
+</section>
+
+<section id="trailer" aria-labelledby="trailer-h">
+  <h2 id="trailer-h">The trailer</h2>
+  <video controls preload="none" playsinline poster="media/poster.jpg" width="1920" height="1080">
+    <source src="media/trailer-1080p.mp4" type="video/mp4" media="(min-width: 1100px)">
+    <source src="media/trailer-720p.mp4" type="video/mp4">
+    <track kind="captions" src="media/trailer.vtt" srclang="en" label="English" default>
+  </video>
+  <details><summary>Read the words instead</summary><div id="transcript"><p>In Lacuna, every wall is white.</p><p>They've been white so long that people have stopped mentioning it.</p><p>Then somebody's niece put one drop of blue on the water.</p><p>Tap, and it blooms.</p><p>Drag, and it feathers.</p><p>Lay a sheet of paper down. Lift it up.</p><p>And whatever you made, somebody wears.</p><p>A bakery. A boat. A bridge. A whole canal.</p><p>Hire help. They'll copy you. Then they'll stop copying you.</p><p>No print is ever wrong.</p><p>And then, it rains.</p><p>So paint it again.</p><p>Every Color Overboard. Play it free, in your browser.</p></div></details>
+</section>
+
+<section class="scene left"><img src="media/shot-1.webp" width="1920" height="1080" loading="lazy" alt="The first tray, in a white alley. A drop of blue ink spreads on the water beside Neris, who holds the dropper."><div><h2>One drop, to begin with</h2><p>Your aunt Ilaria left you a marbling shop, a tray of water and a debt. You drop ink, and it blooms. You drag a comb through, and it feathers. Every mark pushes the others aside, the way it does on real water, so no two prints ever match.</p></div></section>
+<section class="scene right"><img src="media/shot-2.webp" width="1920" height="1080" loading="lazy" alt="Neris holds up a wet print by its corners. Three neighbours each offer a wall for it."><div><h2>Then somebody wants it</h2><p>The baker would like contrast. The bridge would like symmetry, being built by accountants. Each neighbour pays you and does you a favour, and you can only say yes to one. Nobody ever tells you a print is bad.</p></div></section>
+<figure class="wide"><img src="media/shot-3.webp" width="1920" height="1080" loading="lazy" alt="The market canal in full colour. Awnings, boats, houses and people's coats all wear prints made on the tray."><figcaption>The market canal. Every pattern on it came off the tray.</figcaption></figure>
+<section class="scene left"><img src="media/shot-5.webp" width="1920" height="1080" loading="lazy" alt="The shop late in the game, afloat on the grand canal. Pots swing over a tray full of combed ink while an apprentice watches."><div><h2>The machines learn from you</h2><p>Pots drip by themselves. A gantry repeats your last stroke. Then come the apprentices, who copy your print, and after a while start having ideas. Join a guild to change what your hands are good at. Leaving is free.</p></div></section>
+<section class="scene right"><img src="media/shot-6.webp" width="1920" height="1080" loading="lazy" alt="Carnival night in the rain. Lamps are lit in the windows, confetti falls, and the prints are still on the walls."><div><h2>And then it rains</h2><p>On Carnival night the rain takes every wall back to white. You keep your tools, one print on a banner, and whatever you worked out. The next stretch of canal is bigger. There is a reason the colour went, and somebody knows it.</p></div></section>
+
+<figure class="wide"><img src="media/shot-4.webp" width="1920" height="1080" loading="lazy" alt="The grand canal in evening light. Palaces and flags wear marbled flowers, and the sea is at the far end."><figcaption>The grand canal, in the evening.</figcaption></figure>
+
+<section id="facts" aria-labelledby="facts-h">
+  <h2 id="facts-h">Before you start</h2>
+  <dl>
+    <div><dt>What it costs</dt><dd>Nothing. There are no ads, accounts or tracking.</dd></div>
+    <div><dt>How long it takes</dt><dd>An evening. Test players run by a script finished the story in about one to two and a half hours. People take longer, because they stop to look.</dd></div>
+    <div><dt>What is in it</dt><dd>130 upgrades, 56 places to dress, 16 traditional patterns, four guilds, and twelve letters to answer after the end.</dd></div>
+    <div><dt>What it runs on</dt><dd>A browser with WebGL 2, on a laptop, tablet or phone. It saves on your device, and the save can be moved as a file.</dd></div>
+  </dl>
+  <table>
+    <caption>Play with whatever is nearest</caption>
+    <thead><tr><td></td><th scope="col">Finger or mouse</th><th scope="col">Keyboard</th><th scope="col">Gamepad</th></tr></thead>
+    <tbody>
+      <tr><th scope="row">Drop ink</th><td>Tap. Hold to pour.</td><td>Arrows, then Space</td><td>Left stick, then A</td></tr>
+      <tr><th scope="row">Comb</th><td>Drag</td><td>X, or Shift and arrows</td><td>X, or right trigger</td></tr>
+      <tr><th scope="row">Lift the paper</th><td>The blue button</td><td>Enter</td><td>Y</td></tr>
+      <tr><th scope="row">Change your mind</th><td>Undo</td><td>Z</td><td>B</td></tr>
+      <tr><th scope="row">Shop</th><td>The shop button</td><td>B</td><td>View</td></tr>
+    </tbody>
+  </table>
+</section>
+
+<section id="real" aria-labelledby="real-h">
+  <h2 id="real-h">People have done this for nine hundred years</h2>
+  <p>In Turkey it is called ebru: pigment and ox gall on water thickened with seaweed or tragacanth. In Japan it is suminagashi, floating ink, done with a brush and a steady breath. The patterns in the game's book are real ones, and they are recognised by how they are made. Hatip Mehmed Efendi gave his name to one in the eighteenth century. Necmeddin Okyay taught the tray to grow flowers.</p>
+  <p>If you like this, find a class. The real thing smells worse and is much better.</p>
+</section>
+</main>
+
+<footer>
+  <a class="play" href="play/">Play the game</a>
+  <p>Made by <a href="https://github.com/nearbycoder">nearbycoder</a>. It is free. If you had a good time, you can <a href="https://buymeacoffee.com/nearbycoder">buy me a coffee</a>.</p>
+  <p>The <a href="https://github.com/nearbycoder/every-color-overboard">source</a> is open: MIT for the code, CC BY 4.0 for the pictures, words and sound.</p>
+  <p>AI tools did a lot of the work. Claude Code (Claude Opus 5.6) wrote the code, the story, the 3D models and the shaders. OpenAI ImageGen made concept art, which is not shown on this page. OpenAI Sound made the music, the voices and most of the effects; the voices are synthetic and imitate nobody. The simulation is written in <a href="https://blood-lang.org">Blood</a> and drawn with <a href="https://threejs.org">three.js</a>.</p>
+  <div id="corner"><button id="bucket" aria-label="An old bucket"><svg viewBox="0 0 60 60" aria-hidden="true"><path d="M12 20 17 52q13 5 26 0l5-32"/><ellipse cx="30" cy="20" rx="18" ry="5.5"/><path d="M12 19Q30-9 48 19"/></svg></button><button id="stamp"><span>Harbour Office</span><b>1 debt, unpaid</b></button></div>
+</footer>
+<script type="module" src="site.js"></script>
+</body>
+</html>

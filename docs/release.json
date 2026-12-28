@@ -1,0 +1,20 @@
+{
+  "title": "Every Color Overboard",
+  "slug": "every-color-overboard",
+  "series": "Idle Hands",
+  "tagline": "Paint the water. Dress the city.",
+  "play": "play/",
+  "repo": "https://github.com/nearbycoder/every-color-overboard",
+  "cover": "media/cover.jpg",
+  "screenshots": ["media/shot-1.webp", "media/shot-2.webp", "media/shot-3.webp", "media/shot-6.webp", "media/shot-5.webp", "media/shot-4.webp"],
+  "trailer": "media/trailer-720p.mp4",
+  "trailerHD": "media/trailer-1080p.mp4",
+  "poster": "media/poster.jpg",
+  "captions": "media/trailer.vtt",
+  "transcript": "media/trailer.txt",
+  "voice": "media/voice.mp3",
+  "voiceText": "Morning. You'll be the niece. Go on, then. Touch the water.",
+  "voiceName": "Osk",
+  "wasm": "play/game.wasm",
+  "upgradeCount": 130
+}
