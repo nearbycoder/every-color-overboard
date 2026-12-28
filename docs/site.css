@@ -54,7 +54,7 @@ footer { position: relative; background: var(--shade); padding: 74px clamp(20px,
 
 @media (max-width: 760px) {
   :root { font-size: 18px } .words { grid-template-columns: 1fr } .title { bottom: 158px } .rim { flex-direction: column; align-items: stretch; gap: 10px } #hint { text-align: center } #paper:disabled { display: none }
-  #sheet { width: 82vw } .scene > div, .scene.left > div { margin: -40px auto 0 0; width: 91vw; padding: 30px 20px 4px } .scene.left > div { margin-left: auto; margin-right: 0 } .scene.left img, .scene.right img { width: 100vw }
+  #sheet { width: 82vw } .scene > div, .scene.left > div { margin: 0; width: 100%; padding: 30px 20px 4px } .scene.left img, .scene.right img { width: 100vw }
   thead { display: none } tr { display: grid; padding: 12px 0; border-top: 1px solid #20242c33 } tbody th, tbody td { border: 0; padding: 2px 0 } tbody td::before { color: var(--soft); display: inline-block; width: 7.5em } tbody td:nth-of-type(1)::before { content: "Finger, mouse" } tbody td:nth-of-type(2)::before { content: "Keyboard" } tbody td:nth-of-type(3)::before { content: "Gamepad" }
 }
 @media (prefers-reduced-motion: reduce) { :root { scroll-behavior: auto } *, *::before { transition-duration: .01s !important; animation-duration: .01s !important } }
