@@ -1,7 +1,7 @@
 # Shared by the build scripts. Pins Blood and keeps its caches outside the checkout.
-BLOOD="${BLOOD:-$HOME/.blood/toolchains/v0.0.24/blood}"
+BLOOD="${BLOOD:-$HOME/.blood/toolchains/v0.0.28/blood}"
 if [[ ! -x "$BLOOD" ]]; then BLOOD=$(command -v blood); fi
-"$BLOOD" --version | grep -qF "blood 0.0.24 " || { echo "Blood 0.0.24 is required" >&2; exit 1; }
+"$BLOOD" --version | grep -qF "blood 0.0.28 " || { echo "Blood 0.0.28 is required" >&2; exit 1; }
 if [[ "$(uname)" == Darwin ]]; then
   # Apple's clang has no wasm backend.
   for llvm in /opt/homebrew/opt/llvm /opt/homebrew/opt/llvm@22 /usr/local/opt/llvm; do

@@ -26,7 +26,7 @@ There is no wrong print. Neighbours each like something different, pay you, and 
 
 ## How it is made
 
-The simulation is [Blood](https://blood-lang.org) 0.0.24, compiled to a small WebAssembly file. It holds everything with a rule: the marbling, the economy, the machines, the seasons, the story and the validation of saves. JavaScript draws, listens, plays sound and stores the save. It never decides anything.
+The simulation is [Blood](https://blood-lang.org) 0.0.28, compiled to a small WebAssembly file. It holds everything with a rule: the marbling, the economy, the machines, the seasons, the story and the validation of saves. JavaScript draws, listens, plays sound and stores the save. It never decides anything.
 
 - **The water.** A print is a list of marks, not a picture. To find the ink at a point, the game starts there and walks back through the marks, undoing each drop, comb and swirl. `src/marble.blood` does this for the rules and `docs/play/js/world/marble.glsl.js` does the same arithmetic for the screen, so a print stays sharp at any size. The drop formula is from Lu, Jaffer and others, *Mathematical Marbling* (2012).
 - **What a print is worth.** `src/measure.blood` reads six qualities off the water: colour, contrast, fineness, symmetry, swirl and empty space.
@@ -44,7 +44,7 @@ art/            concept art, which the game does not use
 
 ## Building
 
-You need Blood 0.0.24, Node 22 or later, and a clang and wasm-ld that can target WebAssembly. On macOS that is `brew install llvm lld`.
+You need Blood 0.0.28, Node 22 or later, and a clang and wasm-ld that can target WebAssembly. On macOS that is `brew install llvm lld`.
 
 ```sh
 npm install
